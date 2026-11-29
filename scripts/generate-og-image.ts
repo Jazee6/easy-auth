@@ -56,7 +56,7 @@ export async function buildOgSvg(iconPath: string = DEFAULT_ICON_PATH): Promise<
   </g>
 
   <!-- Title: Easy Auth at (140, 395) -->
-  <text x="140" y="395" fill="#fafafa" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Inter Variable', 'Segoe UI', Roboto, sans-serif" font-size="84" font-weight="700" letter-spacing="-0.035em">Easy Auth</text>
+  <text x="140" y="395" fill="#fafafa" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="84" font-weight="700" letter-spacing="-0.035em">Easy Auth</text>
 </svg>`;
 }
 
