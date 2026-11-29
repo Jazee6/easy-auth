@@ -11,10 +11,10 @@ import {
 describe("landing page metadata", () => {
   test("points canonical and hreflang links at the official site for every instance", () => {
     expect(landingPageHead("zh").links).toEqual([
-      { rel: "canonical", href: "https://account.jaze.top/zh" },
-      { rel: "alternate", hrefLang: "en", href: "https://account.jaze.top/" },
-      { rel: "alternate", hrefLang: "zh-CN", href: "https://account.jaze.top/zh" },
-      { rel: "alternate", hrefLang: "x-default", href: "https://account.jaze.top/" },
+      { rel: "canonical", href: "https://account.vuiki.com/zh" },
+      { rel: "alternate", hrefLang: "en", href: "https://account.vuiki.com/" },
+      { rel: "alternate", hrefLang: "zh-CN", href: "https://account.vuiki.com/zh" },
+      { rel: "alternate", hrefLang: "x-default", href: "https://account.vuiki.com/" },
     ]);
   });
 
@@ -23,8 +23,8 @@ describe("landing page metadata", () => {
     const find = (key: string) =>
       meta.find((tag) => tag.name === key || tag.property === key)?.content;
     expect(find("robots")).toBe("index, follow");
-    expect(find("og:url")).toBe("https://account.jaze.top/");
-    expect(find("og:image")).toBe("https://account.jaze.top/og-image.png");
+    expect(find("og:url")).toBe("https://account.vuiki.com/");
+    expect(find("og:image")).toBe("https://account.vuiki.com/og-image.png");
   });
 
   test("publishes the visible FAQ as FAQPage structured data", () => {

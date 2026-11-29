@@ -4,7 +4,7 @@ import { buildRobotsTxt, buildSitemap, getSitemapPaths } from "./crawler-files";
 
 describe("crawler files", () => {
   test("lists landing pages only on the official deployment", () => {
-    expect(getSitemapPaths("https://account.jaze.top")).toEqual([
+    expect(getSitemapPaths("https://account.vuiki.com")).toEqual([
       "/",
       "/zh",
       "/login",

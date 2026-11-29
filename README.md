@@ -6,7 +6,7 @@ English ｜ [中文](./README.zh.md)
 
 Easy Auth is a self-hosted unified identity entry point and OAuth 2.1 / OpenID Connect Authorization Server for Cloudflare.
 
-Live Demo: <https://account.jaze.top>
+Live Demo: <https://account.vuiki.com>
 
 ## Features
 
@@ -64,7 +64,3 @@ bunx wrangler d1 execute DB --local --command "UPDATE user SET role = 'admin' WH
 - Choose a stable `BETTER_AUTH_URL` before registering the first Passkey. Passkeys bind to that URL's hostname and origin; existing Passkeys stop working after a domain change.
 - Review and adapt the Privacy Policy and Terms of Service pages for the actual operator before deployment.
 - Two-Factor Authentication Recovery is restricted to authorized operators; see [`docs/two-factor-recovery.md`](./docs/two-factor-recovery.md).
-
-## Sponsor
-
-[Click Me](https://jaze.top/sponsor)

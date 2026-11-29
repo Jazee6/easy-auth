@@ -6,7 +6,7 @@
 
 Easy Auth 是面向 Cloudflare 的自托管统一身份入口与 OAuth 2.1 / OpenID Connect 授权服务器。
 
-在线演示：<https://account.jaze.top>
+在线演示：<https://account.vuiki.com>
 
 ## 功能
 
@@ -64,7 +64,3 @@ bunx wrangler d1 execute DB --local --command "UPDATE user SET role = 'admin' WH
 - 在首次登记 Passkey 前确定稳定的 `BETTER_AUTH_URL`。Passkey 绑定该 URL 的 hostname 和 origin；更换域名后，旧 Passkey 将不可用。
 - 部署前根据实际运营主体审查并修改隐私政策与服务条款页面。
 - 双重验证恢复是仅限授权运维人员执行的流程；参见 [`docs/two-factor-recovery.md`](./docs/two-factor-recovery.md)。
-
-## Sponsor
-
-[Click Me](https://jaze.top/sponsor)

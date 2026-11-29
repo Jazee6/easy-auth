@@ -3,7 +3,7 @@
  * page, so its canonical URLs point at the official site to keep search engines
  * from treating each deployment as a duplicate.
  */
-export const OFFICIAL_SITE_URL = "https://account.jaze.top";
+export const OFFICIAL_SITE_URL = "https://account.vuiki.com";
 export const REPOSITORY_URL = "https://github.com/Jazee6/easy-auth";
 export const LICENSE_URL = "https://www.apache.org/licenses/LICENSE-2.0";
 

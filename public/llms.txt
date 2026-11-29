@@ -17,7 +17,7 @@ Key facts:
 
 ## Links
 
-- [Website (English)](https://account.jaze.top/): product overview and FAQ
-- [Website (中文)](https://account.jaze.top/zh): 中文介绍与常见问题
+- [Website (English)](https://account.vuiki.com/): product overview and FAQ
+- [Website (中文)](https://account.vuiki.com/zh): 中文介绍与常见问题
 - [Source code](https://github.com/Jazee6/easy-auth): repository, README and deployment guide
 - [License](https://www.apache.org/licenses/LICENSE-2.0): Apache License 2.0
