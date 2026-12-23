@@ -5,7 +5,7 @@ import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { scopeDescriptions, supportedScopes } from "@/lib/oauth-policy";
-import { authClient } from "@/lib/auth-client";
+import { submitOAuthConsent } from "@/lib/auth-client";
 
 export function OAuthConsent({
   client,
@@ -21,14 +21,10 @@ export function OAuthConsent({
     setPending(accept ? "accept" : "deny");
     setError(null);
     try {
-      const result = await authClient.oauth2.consent({ accept });
-      if (result.error) {
-        setError(result.error.message ?? "Unable to complete authorization.");
+      const message = await submitOAuthConsent(accept);
+      if (message) {
+        setError(message);
         setPending(null);
-        return;
-      }
-      if (result.data && "url" in result.data && typeof result.data.url === "string") {
-        window.location.assign(result.data.url);
       }
     } catch {
       setError("Unable to complete authorization. Return to the application and try again.");

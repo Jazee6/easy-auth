@@ -38,9 +38,20 @@ export async function continuePendingOAuth(options?: PendingOAuthContinuation): 
   if (!hasPendingOAuthFlow()) return false;
   const result = await authClient.oauth2.continue(getOAuthContinuationPayload(options));
   if (result.error) throw new Error(result.error.message ?? "Unable to continue authorization");
-  if (result.data && "url" in result.data && typeof result.data.url === "string") {
-    window.location.assign(result.data.url);
-    return true;
-  }
-  return false;
+  return isRedirecting(result.data);
+}
+
+/** Returns an error message, or null when the browser is leaving for the requesting application. */
+export async function submitOAuthConsent(accept: boolean): Promise<string | null> {
+  const result = await authClient.oauth2.consent({ accept });
+  if (!result.error && isRedirecting(result.data)) return null;
+  return result.error?.message ?? "Unable to complete authorization.";
+}
+
+/**
+ * Better Auth's client already navigates to `url` when a response has `redirect: true`.
+ * Navigating again here would load the callback twice and reuse the single-use authorization code.
+ */
+function isRedirecting(data: unknown): boolean {
+  return typeof data === "object" && data !== null && "redirect" in data && data.redirect === true;
 }
