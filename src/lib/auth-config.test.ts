@@ -2,9 +2,11 @@ import { describe, expect, test } from "bun:test";
 
 import {
   assertProductionAuthEnvironment,
+  getEnabledExternalIdentityProviders,
+  isRegistrationOpen,
   requiredProductionAuthEnvironment,
   type AuthEnvironment,
-} from "./auth-factory";
+} from "./auth-environment";
 import { getProfileWriteError, isRateLimitedAuthRequest } from "./auth-policy";
 
 function completeEnvironment(): AuthEnvironment {
@@ -21,10 +23,43 @@ describe("Production auth configuration", () => {
   test("names every missing or blank value", () => {
     const environment = completeEnvironment();
     delete environment.TURNSTILE_SECRET_KEY;
-    environment.GOOGLE_CLIENT_SECRET = " ";
+    environment.EMAIL_FROM = " ";
     expect(() => assertProductionAuthEnvironment(environment)).toThrow(
-      "Missing required Easy Auth configuration: TURNSTILE_SECRET_KEY, GOOGLE_CLIENT_SECRET",
+      "Missing required Easy Auth configuration: EMAIL_FROM, TURNSTILE_SECRET_KEY",
     );
+  });
+
+  test("treats each external identity provider as optional but never half-configured", () => {
+    const environment = completeEnvironment();
+    expect(getEnabledExternalIdentityProviders(environment)).toEqual([]);
+
+    environment.GITHUB_CLIENT_ID = "github-id";
+    expect(getEnabledExternalIdentityProviders(environment)).toEqual([]);
+    expect(() => assertProductionAuthEnvironment(environment)).toThrow(
+      "Missing required Easy Auth configuration: GITHUB_CLIENT_SECRET",
+    );
+
+    environment.GITHUB_CLIENT_SECRET = "github-secret";
+    assertProductionAuthEnvironment(environment);
+    expect(getEnabledExternalIdentityProviders(environment)).toEqual(["github"]);
+  });
+
+  test("opens registration by default and never through a typo", () => {
+    expect(isRegistrationOpen({})).toBe(true);
+    expect(isRegistrationOpen({ REGISTRATION: "" })).toBe(true);
+    expect(isRegistrationOpen({ REGISTRATION: "open" })).toBe(true);
+    expect(isRegistrationOpen({ REGISTRATION: "closed" })).toBe(false);
+    expect(isRegistrationOpen({ REGISTRATION: "close" })).toBe(false);
+    expect(() =>
+      assertProductionAuthEnvironment({ ...completeEnvironment(), REGISTRATION: "close" }),
+    ).toThrow('REGISTRATION must be "open" or "closed"');
+  });
+
+  test("rejects a guessable setup token", () => {
+    expect(() =>
+      assertProductionAuthEnvironment({ ...completeEnvironment(), SETUP_TOKEN: "short" }),
+    ).toThrow("SETUP_TOKEN must have at least 32 characters");
+    assertProductionAuthEnvironment({ ...completeEnvironment(), SETUP_TOKEN: "a".repeat(32) });
   });
 });
 

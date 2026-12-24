@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { LegalDocumentLayout } from "@/components/legal-document-layout";
+import { OperatorContact, OperatorName } from "@/components/operator-identity";
 import { publicPageHead } from "@/lib/page-metadata";
 
 export const Route = createFileRoute("/terms")({
@@ -17,9 +18,9 @@ function TermsOfServicePage() {
       </p>
       <p>
         These Terms of Service (“Terms”) govern your use of this Easy Auth instance (the “Service”),
-        which is made available by the administrator of this deployment (the “Operator”). By
-        creating an account, accessing the Service, or continuing to use it, you agree to these
-        Terms and acknowledge the Privacy Policy.
+        which is made available by <OperatorName fallback="the administrator of this deployment" />{" "}
+        (the “Operator”). By creating an account, accessing the Service, or continuing to use it,
+        you agree to these Terms and acknowledge the Privacy Policy.
       </p>
 
       <h2>1. The Service</h2>
@@ -177,8 +178,8 @@ function TermsOfServicePage() {
       <p>
         Applicable law and the courts available for disputes depend on the Operator and the
         deployment through which you access Easy Auth. Mandatory consumer protections in your
-        location continue to apply. Questions about these Terms should be directed to the
-        administrator of the Easy Auth instance you use.
+        location continue to apply. Questions about these Terms should be directed to{" "}
+        <OperatorContact />.
       </p>
     </LegalDocumentLayout>
   );

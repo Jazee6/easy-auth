@@ -16,6 +16,7 @@ import { RouteError } from "@/components/route-error";
 import { RouteProgress } from "@/components/route-progress";
 import { ThemeProvider } from "@/components/theme-provider";
 import { buttonVariants } from "@/components/ui/button";
+import { fetchInstanceConfig } from "@/lib/instance-config";
 import { getLandingLocale, landingHtmlLang } from "@/lib/landing-locale";
 import { themeBootstrapScript } from "@/lib/theme";
 import {
@@ -91,6 +92,9 @@ export const Route = createRootRoute({
       },
     ],
   }),
+  loader: () => fetchInstanceConfig(),
+  // Deployment settings change only with a new deployment.
+  staleTime: Infinity,
   shellComponent: RootDocument,
   notFoundComponent: NotFound,
   errorComponent: () => <RouteError />,

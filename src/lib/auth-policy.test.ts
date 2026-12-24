@@ -518,25 +518,56 @@ describe("auth-policy", () => {
         ]),
       ).toEqual({
         password: { isSet: true },
-        google: { isLinked: true, accountId: "google-1", canUnlink: true, unlinkReason: null },
-        github: { isLinked: true, accountId: "github-1", canUnlink: true, unlinkReason: null },
+        google: {
+          isEnabled: true,
+          isLinked: true,
+          accountId: "google-1",
+          canUnlink: true,
+          unlinkReason: null,
+        },
+        github: {
+          isEnabled: true,
+          isLinked: true,
+          accountId: "github-1",
+          canUnlink: true,
+          unlinkReason: null,
+        },
       });
 
       expect(deriveSignInMethodState([{ id: "google-1", providerId: "google" }])).toEqual({
         password: { isSet: false },
         google: {
+          isEnabled: true,
           isLinked: true,
           accountId: "google-1",
           canUnlink: false,
           unlinkReason: "Add another sign-in method before unlinking your final sign-in method.",
         },
-        github: { isLinked: false, accountId: null, canUnlink: false, unlinkReason: null },
+        github: {
+          isEnabled: true,
+          isLinked: false,
+          accountId: null,
+          canUnlink: false,
+          unlinkReason: null,
+        },
       });
 
       expect(deriveSignInMethodState([{ id: "credential-1", providerId: "credential" }])).toEqual({
         password: { isSet: true },
-        google: { isLinked: false, accountId: null, canUnlink: false, unlinkReason: null },
-        github: { isLinked: false, accountId: null, canUnlink: false, unlinkReason: null },
+        google: {
+          isEnabled: true,
+          isLinked: false,
+          accountId: null,
+          canUnlink: false,
+          unlinkReason: null,
+        },
+        github: {
+          isEnabled: true,
+          isLinked: false,
+          accountId: null,
+          canUnlink: false,
+          unlinkReason: null,
+        },
       });
     });
 
@@ -547,6 +578,21 @@ describe("auth-policy", () => {
       ]);
       expect(state.google.canUnlink).toBe(true);
       expect(state.github.canUnlink).toBe(true);
+    });
+
+    it("does not count a linked identity whose provider is turned off", () => {
+      const accounts = [
+        { id: "google-1", providerId: "google" },
+        { id: "github-1", providerId: "github" },
+      ];
+      const state = deriveSignInMethodState(accounts, [{ id: "passkey-1" }], ["google"]);
+      expect(state.github.isEnabled).toBe(false);
+      expect(state.github.canUnlink).toBe(true);
+      expect(state.passkey?.canDelete("passkey-1")).toBe(true);
+
+      const withoutProviders = deriveSignInMethodState(accounts, [{ id: "passkey-1" }], []);
+      expect(withoutProviders.passkey?.canDelete("passkey-1")).toBe(false);
+      expect(deriveSignInMethodState(accounts, [], ["google"]).google.canUnlink).toBe(false);
     });
 
     it("uses provider-aware destinations for explicit external identity linking", () => {

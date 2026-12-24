@@ -7,6 +7,7 @@ import { WebAuthnAbortService } from "@simplewebauthn/browser";
 import { cn } from "@/lib/utils";
 import { authClient, continuePendingOAuth } from "@/lib/auth-client";
 import {
+  getExternalIdentityProviderName,
   getExternalIdentitySignInOptions,
   getLoginFailureResolution,
   loginSchema,
@@ -20,10 +21,10 @@ import {
   sanitizeReturnDestination,
   translatePasskeyError,
 } from "@/lib/passkey-policy";
+import { useInstanceConfig } from "@/lib/instance-config";
 import { getPendingOAuthVerificationUrl } from "@/lib/oauth-policy";
 import { Button } from "@/components/ui/button";
-import { GithubIcon } from "@/components/github-icon";
-import { GoogleIcon } from "@/components/google-icon";
+import { ExternalIdentityIcon } from "@/components/external-identity-icon";
 import { LegalLinks } from "@/components/legal-links";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -56,6 +57,7 @@ export function LoginForm({
   ...props
 }: LoginFormProps) {
   const navigate = useNavigate();
+  const { externalIdentityProviders, isRegistrationOpen } = useInstanceConfig();
   const [formError, setFormError] = useState<string | null>(() =>
     translateExternalIdentityOauthError(oauthProvider, oauthError),
   );
@@ -363,38 +365,32 @@ export function LoginForm({
                         Passkeys are not supported in this browser.
                       </p>
                     )}
-                    <Button
-                      variant="outline"
-                      type="button"
-                      loading={pendingProvider === "google"}
-                      disabled={isSubmitting || pendingProvider !== null || isPasskeyPending}
-                      onClick={() => signInWithExternalIdentity("google")}
-                    >
-                      <GoogleIcon />
-                      Continue with Google
-                      <LastUsedBadge method="google" lastUsedMethod={lastUsedLoginMethod} />
-                    </Button>
-                    <Button
-                      variant="outline"
-                      type="button"
-                      loading={pendingProvider === "github"}
-                      disabled={isSubmitting || pendingProvider !== null || isPasskeyPending}
-                      onClick={() => signInWithExternalIdentity("github")}
-                    >
-                      <GithubIcon />
-                      Continue with GitHub
-                      <LastUsedBadge method="github" lastUsedMethod={lastUsedLoginMethod} />
-                    </Button>
-                    <FieldDescription className="text-center">
-                      Don&apos;t have an account?{" "}
-                      <Link
-                        to="/signup"
-                        search={true}
-                        className="underline underline-offset-4 hover:text-primary"
+                    {externalIdentityProviders.map((provider) => (
+                      <Button
+                        key={provider}
+                        variant="outline"
+                        type="button"
+                        loading={pendingProvider === provider}
+                        disabled={isSubmitting || pendingProvider !== null || isPasskeyPending}
+                        onClick={() => signInWithExternalIdentity(provider)}
                       >
-                        Sign up
-                      </Link>
-                    </FieldDescription>
+                        <ExternalIdentityIcon provider={provider} />
+                        Continue with {getExternalIdentityProviderName(provider)}
+                        <LastUsedBadge method={provider} lastUsedMethod={lastUsedLoginMethod} />
+                      </Button>
+                    ))}
+                    {isRegistrationOpen && (
+                      <FieldDescription className="text-center">
+                        Don&apos;t have an account?{" "}
+                        <Link
+                          to="/signup"
+                          search={true}
+                          className="underline underline-offset-4 hover:text-primary"
+                        >
+                          Sign up
+                        </Link>
+                      </FieldDescription>
+                    )}
                   </Field>
                 )}
               </form.Subscribe>

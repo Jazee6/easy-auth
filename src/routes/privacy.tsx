@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { LegalDocumentLayout } from "@/components/legal-document-layout";
+import { OperatorContact, OperatorName } from "@/components/operator-identity";
 import { publicPageHead } from "@/lib/page-metadata";
 
 export const Route = createFileRoute("/privacy")({
@@ -16,10 +17,11 @@ function PrivacyPolicyPage() {
         <strong>Effective date:</strong> <time dateTime="2026-09-05">September 5, 2026</time>
       </p>
       <p>
-        This Privacy Policy explains how the administrator of this Easy Auth instance (the
-        “Operator”) collects, uses, discloses, and protects information when you use this
-        authentication service (the “Service”). Easy Auth is development-stage software. The
-        Operator is responsible for this deployment and its data practices.
+        This Privacy Policy explains how{" "}
+        <OperatorName fallback="the administrator of this Easy Auth instance" /> (the “Operator”)
+        collects, uses, discloses, and protects information when you use this authentication service
+        (the “Service”). Easy Auth is development-stage software. The Operator is responsible for
+        this deployment and its data practices.
       </p>
 
       <h2>1. Information we collect</h2>
@@ -158,9 +160,9 @@ function PrivacyPolicyPage() {
 
       <h2>11. Contact</h2>
       <p>
-        For privacy questions or requests, contact the administrator of the Easy Auth instance you
-        use. Because Easy Auth is self-hosted, the administrator of that deployment—not the software
-        project in the abstract—controls the account information processed by the Service.
+        For privacy questions or requests, contact <OperatorContact />. Because Easy Auth is
+        self-hosted, the administrator of that deployment—not the software project in the
+        abstract—controls the account information processed by the Service.
       </p>
     </LegalDocumentLayout>
   );

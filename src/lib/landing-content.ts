@@ -4,13 +4,12 @@ import {
   landingPaths,
   type LandingLocale,
 } from "./landing-locale";
+import { OFFICIAL_SITE_URL } from "./official-site";
 
 /**
- * Copy for the product landing page. Every self-hosted instance serves the same
- * page, so its canonical URLs point at the official site to keep search engines
- * from treating each deployment as a duplicate.
+ * Copy for the product landing page. Only the official instance shows it, so its
+ * canonical URLs always point at the official site.
  */
-export const OFFICIAL_SITE_URL = "https://account.vuiki.com";
 export const REPOSITORY_URL = "https://github.com/Jazee6/easy-auth";
 export const LICENSE_URL = "https://www.apache.org/licenses/LICENSE-2.0";
 

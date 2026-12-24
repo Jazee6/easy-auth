@@ -3,6 +3,7 @@ import { createAuthMiddleware } from "@better-auth/core/api";
 import { getAuthoritativeSessionFromCtx } from "better-auth/api";
 
 import { isBanEffective } from "./admin-security";
+import type { ExternalIdentityProvider } from "./auth-policy";
 import { PASSKEY_SESSION_FRESH_AGE_MS } from "./passkey-policy";
 
 interface PasskeyUserSecurityRow {
@@ -12,7 +13,13 @@ interface PasskeyUserSecurityRow {
   email_verified: number;
 }
 
-export function createPasskeyManagementPlugin(database: D1Database) {
+/** `enabledProviders` decides which linked identities still count as a usable sign-in method. */
+export function createPasskeyManagementPlugin(
+  database: D1Database,
+  enabledProviders: readonly ExternalIdentityProvider[],
+) {
+  const usableProviders = `(${enabledProviders.map((provider) => `'${provider}'`).join(", ")})`;
+
   return {
     id: "easy-auth-passkey-management",
     hooks: {
@@ -124,7 +131,7 @@ export function createPasskeyManagementPlugin(database: D1Database) {
                    WHERE id = ? AND user_id = ?
                      AND (
                        EXISTS (SELECT 1 FROM passkey WHERE user_id = ? AND id != ?)
-                       OR EXISTS (SELECT 1 FROM account WHERE user_id = ? AND (password IS NOT NULL OR provider_id IN ('google', 'github')))
+                       OR EXISTS (SELECT 1 FROM account WHERE user_id = ? AND (password IS NOT NULL OR provider_id IN ${usableProviders}))
                      )`,
                 )
                 .bind(
@@ -177,7 +184,7 @@ export function createPasskeyManagementPlugin(database: D1Database) {
                        EXISTS (
                          SELECT 1 FROM account
                          WHERE user_id = ? AND id != ?
-                           AND (password IS NOT NULL OR provider_id IN ('google', 'github'))
+                           AND (password IS NOT NULL OR provider_id IN ${usableProviders})
                        )
                        OR EXISTS (SELECT 1 FROM passkey WHERE user_id = ?)
                      )`,

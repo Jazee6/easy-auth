@@ -10,6 +10,12 @@ import { drizzle } from "drizzle-orm/d1";
 
 import * as schema from "../db/schema";
 import {
+  getEnabledExternalIdentityProviders,
+  getExternalIdentityCredentials,
+  isRegistrationOpen,
+  type AuthEnvironment,
+} from "./auth-environment";
+import {
   ADMIN_PLUGIN_ENDPOINT_PROHIBITED,
   isAllowedDirectAdminPluginPath,
   isDirectAdminPluginPath,
@@ -45,42 +51,7 @@ import {
 import { getAuthHandlerPath, getConstrainedAuthSurfaceError } from "./two-factor-policy";
 import { derivePasskeyRpConfig } from "./passkey-policy";
 import { createPasskeyManagementPlugin } from "./passkey-management-plugin";
-
-export interface AuthEnvironment {
-  DB: D1Database;
-  RESEND_API_KEY?: string;
-  EMAIL_FROM?: string;
-  TURNSTILE_SECRET_KEY?: string;
-  GITHUB_CLIENT_ID?: string;
-  GITHUB_CLIENT_SECRET?: string;
-  GOOGLE_CLIENT_ID?: string;
-  GOOGLE_CLIENT_SECRET?: string;
-  BETTER_AUTH_URL?: string;
-  BETTER_AUTH_SECRET?: string;
-}
-
-export const requiredProductionAuthEnvironment = [
-  "BETTER_AUTH_URL",
-  "BETTER_AUTH_SECRET",
-  "RESEND_API_KEY",
-  "EMAIL_FROM",
-  "TURNSTILE_SECRET_KEY",
-  "GITHUB_CLIENT_ID",
-  "GITHUB_CLIENT_SECRET",
-  "GOOGLE_CLIENT_ID",
-  "GOOGLE_CLIENT_SECRET",
-] as const satisfies ReadonlyArray<keyof AuthEnvironment>;
-
-/**
- * Production builds must fail loudly on missing configuration instead of
- * falling back to localhost passkeys or empty provider / Turnstile secrets.
- */
-export function assertProductionAuthEnvironment(environment: AuthEnvironment): void {
-  const missing = requiredProductionAuthEnvironment.filter((key) => !environment[key]?.trim());
-  if (missing.length > 0) {
-    throw new Error(`Missing required Easy Auth configuration: ${missing.join(", ")}`);
-  }
-}
+import { createSetupPlugin, SETUP_ADMINISTRATOR_PATH } from "./setup-plugin";
 
 export interface EasyAuthFactoryOptions {
   environment: AuthEnvironment;
@@ -166,6 +137,21 @@ const validateProfileWritesPlugin = () => ({
   },
 });
 
+function createSocialProviders(environment: AuthEnvironment) {
+  const disableSignUp = !isRegistrationOpen(environment);
+  return Object.fromEntries(
+    getEnabledExternalIdentityProviders(environment).map((provider) => [
+      provider,
+      {
+        ...getExternalIdentityCredentials(environment, provider)!,
+        disableSignUp,
+        requireEmailVerification: externalIdentityAuthPolicy.requireEmailVerification,
+        overrideUserInfoOnSignIn: externalIdentityAuthPolicy.overrideUserInfoOnSignIn,
+      },
+    ]),
+  );
+}
+
 export function createEasyAuth({
   environment,
   waitUntil,
@@ -197,26 +183,14 @@ export function createEasyAuth({
     },
     emailAndPassword: {
       enabled: true,
+      disableSignUp: !isRegistrationOpen(environment),
       requireEmailVerification: true,
       revokeSessionsOnPasswordReset: passwordResetPolicy.revokeSessions,
     },
     emailVerification: {
       autoSignInAfterVerification: true,
     },
-    socialProviders: {
-      google: {
-        clientId: environment.GOOGLE_CLIENT_ID ?? "",
-        clientSecret: environment.GOOGLE_CLIENT_SECRET ?? "",
-        requireEmailVerification: externalIdentityAuthPolicy.requireEmailVerification,
-        overrideUserInfoOnSignIn: externalIdentityAuthPolicy.overrideUserInfoOnSignIn,
-      },
-      github: {
-        clientId: environment.GITHUB_CLIENT_ID ?? "",
-        clientSecret: environment.GITHUB_CLIENT_SECRET ?? "",
-        requireEmailVerification: externalIdentityAuthPolicy.requireEmailVerification,
-        overrideUserInfoOnSignIn: externalIdentityAuthPolicy.overrideUserInfoOnSignIn,
-      },
-    },
+    socialProviders: createSocialProviders(environment),
     user: {
       validateUserInfo(data) {
         return validateExternalIdentity(data.user, data.source);
@@ -243,6 +217,7 @@ export function createEasyAuth({
           window: EMAIL_RESEND_COOLDOWN_SECONDS,
           max: 1,
         },
+        [SETUP_ADMINISTRATOR_PATH]: { window: 60, max: 5 },
         // A GET, but every anonymous call stores a challenge row.
         "/passkey/generate-authenticate-options": { window: 60, max: 30 },
         // Must stay last: Better Auth applies the first matching key. Database rate
@@ -365,7 +340,11 @@ export function createEasyAuth({
           },
         },
       }),
-      createPasskeyManagementPlugin(environment.DB),
+      createPasskeyManagementPlugin(
+        environment.DB,
+        getEnabledExternalIdentityProviders(environment),
+      ),
+      createSetupPlugin(environment.DB, environment.SETUP_TOKEN),
       emailOTP({
         sendVerificationOnSignUp: true,
         storeOTP: "hashed",

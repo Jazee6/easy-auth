@@ -14,8 +14,8 @@ import {
   type PasskeyItem,
   type SignInMethodAccount,
 } from "@/lib/auth-policy";
-import { GithubIcon } from "@/components/github-icon";
-import { GoogleIcon } from "@/components/google-icon";
+import { useInstanceConfig } from "@/lib/instance-config";
+import { ExternalIdentityIcon } from "@/components/external-identity-icon";
 import { PageHeader } from "@/components/page-header";
 import {
   AlertDialog,
@@ -54,14 +54,6 @@ interface SignInMethodsProps {
   resumePasskeyRegistration?: boolean;
 }
 
-const providerIcons: Record<
-  ExternalIdentityProvider,
-  (props: React.ComponentProps<"svg">) => React.ReactNode
-> = {
-  google: GoogleIcon,
-  github: GithubIcon,
-};
-
 function ExternalIdentityItem({
   provider,
   state,
@@ -71,7 +63,6 @@ function ExternalIdentityItem({
 }) {
   const router = useRouter();
   const providerName = getExternalIdentityProviderName(provider);
-  const ProviderIcon = providerIcons[provider];
   const [isLinking, setIsLinking] = React.useState(false);
   const [isUnlinking, setIsUnlinking] = React.useState(false);
   const [isUnlinkDialogOpen, setIsUnlinkDialogOpen] = React.useState(false);
@@ -139,12 +130,17 @@ function ExternalIdentityItem({
   return (
     <Item variant="outline">
       <ItemMedia variant="icon">
-        <ProviderIcon />
+        <ExternalIdentityIcon provider={provider} />
       </ItemMedia>
       <ItemContent>
         <ItemTitle>{providerName}</ItemTitle>
         <ItemDescription>
           {state.isLinked ? "Linked" : "Not linked"}
+          {!state.isEnabled && (
+            <span className="mt-1 block">
+              Sign-in with {providerName} is turned off on this instance.
+            </span>
+          )}
           {state.unlinkReason && <span className="mt-1 block">{state.unlinkReason}</span>}
         </ItemDescription>
       </ItemContent>
@@ -195,7 +191,8 @@ export function SignInMethods({
   resumePasskeyRegistration,
 }: SignInMethodsProps) {
   const router = useRouter();
-  const methodState = deriveSignInMethodState(accounts, passkeys);
+  const { externalIdentityProviders: enabledProviders } = useInstanceConfig();
+  const methodState = deriveSignInMethodState(accounts, passkeys, enabledProviders);
   const hasShownOutcome = React.useRef(false);
 
   React.useEffect(() => {
@@ -266,8 +263,15 @@ export function SignInMethods({
           </ItemActions>
         </Item>
 
-        <ExternalIdentityItem provider="google" state={methodState.google} />
-        <ExternalIdentityItem provider="github" state={methodState.github} />
+        {externalIdentityProviders
+          .filter((provider) => methodState[provider].isEnabled || methodState[provider].isLinked)
+          .map((provider) => (
+            <ExternalIdentityItem
+              key={provider}
+              provider={provider}
+              state={methodState[provider]}
+            />
+          ))}
         <PasskeySettings
           userId={user.id}
           resumeRegistration={resumePasskeyRegistration}

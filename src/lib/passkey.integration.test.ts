@@ -48,6 +48,10 @@ beforeAll(async () => {
       DB: database,
       BETTER_AUTH_URL: BASE_URL,
       BETTER_AUTH_SECRET: "passkey-integration-test-secret-32-chars",
+      GITHUB_CLIENT_ID: "github-integration-client",
+      GITHUB_CLIENT_SECRET: "github-integration-secret",
+      GOOGLE_CLIENT_ID: "google-integration-client",
+      GOOGLE_CLIENT_SECRET: "google-integration-secret",
     },
     sendAuthEmail: async (email) => {
       sentOtps[email.to] = email.otp;
@@ -404,6 +408,53 @@ describe("Passkey integration and security policy", () => {
       .bind(passkeyId)
       .first<{ name: string }>();
     expect(updated?.name).toBe("New Name");
+  });
+
+  test("last-method protection: ignores identities whose provider is turned off", async () => {
+    const user = await createAccount("user-disabled-provider");
+    await database.batch([
+      database
+        .prepare("DELETE FROM account WHERE user_id = ? AND provider_id = 'credential'")
+        .bind(user.id),
+      database
+        .prepare(
+          `INSERT INTO account (id, account_id, provider_id, user_id, created_at, updated_at)
+           VALUES ('disabled-provider-link', 'disabled-provider-id', 'github', ?, ?, ?)`,
+        )
+        .bind(user.id, Date.now(), Date.now()),
+      database
+        .prepare(
+          `INSERT INTO passkey (id, name, public_key, user_id, credential_id, counter, device_type, backed_up, created_at)
+           VALUES ('pk-disabled-provider', 'Key', 'mock-pk', ?, 'cred-disabled-provider', 0, 'singleDevice', 0, ?)`,
+        )
+        .bind(user.id, Date.now()),
+    ]);
+
+    const withoutProviders = createEasyAuth({
+      environment: {
+        DB: database,
+        BETTER_AUTH_URL: BASE_URL,
+        BETTER_AUTH_SECRET: "passkey-integration-test-secret-32-chars",
+      },
+      captchaEnabled: false,
+      tanstackCookiesEnabled: false,
+    });
+    const response = await withoutProviders.handler(
+      new Request(`${BASE_URL}/api/auth/passkey/delete-passkey`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: BASE_URL, cookie: user.cookie },
+        body: JSON.stringify({ id: "pk-disabled-provider" }),
+      }),
+    );
+    expect(((await response.json()) as { code: string }).code).toBe("CANNOT_DELETE_LAST_METHOD");
+
+    // The same deletion succeeds while the linked provider can still sign the Account in.
+    const allowed = await postAuth(
+      "/passkey/delete-passkey",
+      { id: "pk-disabled-provider" },
+      user.cookie,
+    );
+    expect(allowed.status).toBe(200);
   });
 
   test("last-method protection: prevents deleting the only passkey when no other login method exists", async () => {

@@ -32,12 +32,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import {
-  OFFICIAL_SITE_URL,
-  REPOSITORY_URL,
-  landingContent,
-  type FeatureIcon,
-} from "@/lib/landing-content";
+import { REPOSITORY_URL, landingContent, type FeatureIcon } from "@/lib/landing-content";
+import { OFFICIAL_SITE_URL } from "@/lib/official-site";
 import { landingHtmlLang, landingPaths, type LandingLocale } from "@/lib/landing-locale";
 import { cn } from "@/lib/utils";
 

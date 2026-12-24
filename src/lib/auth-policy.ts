@@ -183,6 +183,8 @@ export interface PasskeyItem {
 }
 
 export interface ExternalIdentityMethodState {
+  /** False when this instance no longer offers the provider, so a linked identity cannot sign in. */
+  isEnabled: boolean;
   isLinked: boolean;
   accountId: string | null;
   canUnlink: boolean;
@@ -192,6 +194,7 @@ export interface ExternalIdentityMethodState {
 export function deriveSignInMethodState(
   accounts: SignInMethodAccount[],
   passkeys?: PasskeyItem[],
+  enabledProviders: readonly ExternalIdentityProvider[] = externalIdentityProviders,
 ): {
   password: { isSet: boolean };
   google: ExternalIdentityMethodState;
@@ -217,11 +220,12 @@ export function deriveSignInMethodState(
     const hasAnotherMethod =
       Boolean(passwordAccount) ||
       hasPasskey ||
-      externalIdentityProviders.some(
+      enabledProviders.some(
         (candidate) => candidate !== provider && Boolean(providerAccounts[candidate]),
       );
 
     return {
+      isEnabled: enabledProviders.includes(provider),
       isLinked: Boolean(providerAccount),
       accountId: providerAccount?.id ?? null,
       canUnlink: Boolean(providerAccount && hasAnotherMethod),
@@ -251,7 +255,7 @@ export function deriveSignInMethodState(
       items: passkeys,
       canDelete(passkeyId: string) {
         const remainingPasskeys = passkeys.filter((p) => p.id !== passkeyId);
-        const hasExternalIdentity = externalIdentityProviders.some((provider) =>
+        const hasExternalIdentity = enabledProviders.some((provider) =>
           Boolean(providerAccounts[provider]),
         );
         return Boolean(passwordAccount) || hasExternalIdentity || remainingPasskeys.length > 0;
@@ -334,6 +338,10 @@ export function translateExternalIdentityOauthError(
     return `Verify your primary email in ${providerName} before signing in.`;
   }
 
+  if (errorCode === "signup_disabled") {
+    return "Registration is closed. Log in with a sign-in method that is already linked to your account.";
+  }
+
   if (errorCode === "account_not_linked") {
     return `An account already exists with this email. Log in with an existing sign-in method, then link ${providerName} from Sign-in methods.`;
   }
@@ -345,7 +353,7 @@ export function translateExternalIdentityOauthError(
 export const PROFILE_NAME_MAX_LENGTH = 100;
 export const PROFILE_IMAGE_MAX_LENGTH = 2048;
 
-const profileNameSchema = v.pipe(
+export const profileNameSchema = v.pipe(
   v.string("Name is required"),
   v.trim(),
   v.nonEmpty("Name is required"),
@@ -606,6 +614,7 @@ export function translateAuthError(
   }
 
   if (mode === "signup") {
+    if (errCode === "EMAIL_PASSWORD_SIGN_UP_DISABLED") return "Registration is closed.";
     return "Unable to create account with provided details";
   }
 

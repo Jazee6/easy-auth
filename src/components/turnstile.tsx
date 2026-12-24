@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { useInstanceConfig } from "@/lib/instance-config";
 import { cn } from "@/lib/utils";
 
 const TURNSTILE_SCRIPT_ID = "cloudflare-turnstile-script";
@@ -85,17 +86,15 @@ export interface TurnstileProps {
   onSuccess: (token: string) => void;
   onExpire?: () => void;
   onError?: (error?: unknown) => void;
-  siteKey?: string;
   action?: string;
   className?: string;
 }
 
-const defaultSiteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
-
 export const Turnstile = React.forwardRef<TurnstileRef, TurnstileProps>(function Turnstile(
-  { onSuccess, onExpire, onError, siteKey = defaultSiteKey, action, className },
+  { onSuccess, onExpire, onError, action, className },
   ref,
 ) {
+  const { turnstileSiteKey: siteKey } = useInstanceConfig();
   const containerRef = React.useRef<HTMLDivElement>(null);
   const widgetIdRef = React.useRef<string | null>(null);
   const callbacksRef = React.useRef({ onSuccess, onExpire, onError });

@@ -163,6 +163,7 @@ const reviewedEndpointInventory = [
   "POST /revoke-session",
   "POST /revoke-sessions",
   "POST /send-verification-email",
+  "POST /setup/administrator",
   "POST /sign-in/email",
   "POST /sign-in/email-otp",
   "POST /sign-in/social",

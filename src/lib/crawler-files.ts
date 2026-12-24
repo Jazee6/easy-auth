@@ -1,5 +1,5 @@
-import { OFFICIAL_SITE_URL } from "./landing-content";
 import { landingPaths } from "./landing-locale";
+import { isOfficialInstance } from "./official-site";
 
 /** Pages that opt into indexing through publicPageHead or landingPageHead. */
 const indexablePaths = ["/login", "/signup", "/privacy", "/terms"] as const;
@@ -9,13 +9,11 @@ function originOf(baseUrl: string): string {
 }
 
 /**
- * Landing pages declare the official site as canonical, so only the official
- * deployment lists them; other instances would otherwise advertise URLs whose
- * canonical points elsewhere.
+ * Only the official deployment serves the landing pages; other instances send
+ * those paths to the login page.
  */
 export function getSitemapPaths(baseUrl: string): string[] {
-  const landing =
-    originOf(baseUrl) === originOf(OFFICIAL_SITE_URL) ? Object.values(landingPaths) : [];
+  const landing = isOfficialInstance(baseUrl) ? Object.values(landingPaths) : [];
   return [...landing, ...indexablePaths];
 }
 
