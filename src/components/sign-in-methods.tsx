@@ -196,8 +196,13 @@ export function SignInMethods({
 }: SignInMethodsProps) {
   const router = useRouter();
   const methodState = deriveSignInMethodState(accounts, passkeys);
+  const hasShownOutcome = React.useRef(false);
 
   React.useEffect(() => {
+    // The outcome is shown once; neither a repeated effect nor a reload may repeat it.
+    if ((!status && !error) || hasShownOutcome.current) return;
+    hasShownOutcome.current = true;
+
     const linkedProvider = externalIdentityProviders.find(
       (provider) => status === `${provider}-linked`,
     );
@@ -218,19 +223,16 @@ export function SignInMethods({
       });
     }
 
-    // The outcome is shown once; reloading the page must not repeat it.
-    if (status || error) {
-      void router.navigate({
-        to: "/sign-in-methods",
-        search: (previous) => ({
-          ...previous,
-          status: undefined,
-          error: undefined,
-          provider: undefined,
-        }),
-        replace: true,
-      });
-    }
+    void router.navigate({
+      to: "/sign-in-methods",
+      search: (previous) => ({
+        ...previous,
+        status: undefined,
+        error: undefined,
+        provider: undefined,
+      }),
+      replace: true,
+    });
   }, [error, errorProvider, router, status]);
 
   return (
