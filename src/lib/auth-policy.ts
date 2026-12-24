@@ -500,7 +500,7 @@ export const captchaProtectedAuthEndpoints = [
   "/email-otp/request-password-reset",
 ] as const;
 
-/** Only state-changing requests consume a database rate-limit row. */
+/** Only state-changing requests consume a database rate-limit row, unless a rule names the path. */
 export function isRateLimitedAuthRequest(method: string): boolean {
   const normalized = method.toUpperCase();
   return normalized !== "GET" && normalized !== "HEAD" && normalized !== "OPTIONS";
@@ -512,6 +512,8 @@ export function isRateLimitedAuthRequest(method: string): boolean {
  * applied to the supported paths, so they are disabled outright.
  */
 export const disabledAuthEndpoints = [
+  // Session JWTs outlive revoked Sessions; applications get tokens from /oauth2/token.
+  "/token",
   // Deprecated alias of /email-otp/request-password-reset.
   "/forget-password/email-otp",
   "/email-otp/request-email-change",

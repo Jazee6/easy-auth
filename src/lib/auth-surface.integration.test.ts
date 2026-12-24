@@ -220,6 +220,22 @@ describe("Auth endpoint surface", () => {
     }
   });
 
+  test("never issues session JWTs", async () => {
+    await createAccount("session-jwt@example.com", true);
+    const signIn = await postWithoutCaptcha("/sign-in/email", {
+      email: "session-jwt@example.com",
+      password: "surface-password",
+    });
+    const headers = { cookie: (signIn.headers.get("set-cookie") ?? "").split(";", 1)[0] };
+    const session = await auth.handler(
+      new Request(`${BASE_URL}/api/auth/get-session`, { headers }),
+    );
+    expect(((await session.json()) as { user?: unknown } | null)?.user).toBeDefined();
+    expect(session.headers.get("set-auth-jwt")).toBeNull();
+    const token = await auth.handler(new Request(`${BASE_URL}/api/auth/token`, { headers }));
+    expect(token.status).toBe(404);
+  });
+
   test("captcha-protected endpoints reject requests without a Turnstile response", async () => {
     for (const path of captchaProtectedAuthEndpoints) {
       const response = await postWithoutCaptcha(path, {
@@ -387,6 +403,15 @@ describe("Database rate limiting", () => {
       expect((await requestFrom(ip, "GET", "/jwks")).status).toBe(200);
     }
     expect(await rateLimitRows(ip)).toBe(0);
+
+    const optionStatuses: number[] = [];
+    for (let i = 0; i < 31; i += 1) {
+      optionStatuses.push(
+        (await requestFrom("203.0.113.78", "GET", "/passkey/generate-authenticate-options")).status,
+      );
+    }
+    expect(optionStatuses.filter((status) => status === 200).length).toBe(30);
+    expect(optionStatuses.at(-1)).toBe(429);
 
     const body = { email: "cooldown@example.com", type: "email-verification" };
     const first = await requestFrom(ip, "POST", "/email-otp/send-verification-otp", body);

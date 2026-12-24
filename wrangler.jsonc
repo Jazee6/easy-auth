@@ -4,7 +4,7 @@
   "compatibility_date": "2025-09-02",
   "compatibility_flags": ["nodejs_compat"],
   "main": "src/server.ts",
-  // Daily cleanup of expired Sessions, verifications and rate-limit rows (src/lib/maintenance.ts).
+  // Daily cleanup of expired tokens, Sessions, verifications and rate-limit rows (src/lib/maintenance.ts).
   "triggers": {
     "crons": ["17 3 * * *"],
   },

@@ -62,5 +62,6 @@ bunx wrangler d1 execute DB --local --command "UPDATE user SET role = 'admin' WH
 ## 安全与运维
 
 - 在首次登记 Passkey 前确定稳定的 `BETTER_AUTH_URL`。Passkey 绑定该 URL 的 hostname 和 origin；更换域名后，旧 Passkey 将不可用。
+- D1 限流只覆盖会修改状态的请求和 Passkey 登录选项。为避免其他 `GET` 请求被刷量而耗尽 Free Tier 额度，请为 `/api/auth/*` 添加一条 Cloudflare WAF 速率限制规则，例如每个 IP 每 10 秒 50 次请求。
 - 部署前根据实际运营主体审查并修改隐私政策与服务条款页面。
 - 双重验证恢复是仅限授权运维人员执行的流程；参见 [`docs/two-factor-recovery.md`](./docs/two-factor-recovery.md)。

@@ -243,6 +243,8 @@ export function createEasyAuth({
           window: EMAIL_RESEND_COOLDOWN_SECONDS,
           max: 1,
         },
+        // A GET, but every anonymous call stores a challenge row.
+        "/passkey/generate-authenticate-options": { window: 60, max: 30 },
         // Must stay last: Better Auth applies the first matching key. Database rate
         // limiting writes a D1 row per request, so read-only GET/HEAD traffic
         // (session polling, JWKS, discovery, authorize) is left to the Cloudflare
@@ -276,7 +278,9 @@ export function createEasyAuth({
         defaultRole: "user",
         adminRoles: ["admin"],
       }),
-      jwt(),
+      // OAuth Provider mode: ID tokens come from /oauth2/token only. The session JWT header
+      // (and the disabled /token endpoint) would sign a JWT on every Session read.
+      jwt({ disableSettingJwtHeader: true }),
       twoFactor({
         issuer: "Easy Auth",
         allowPasswordless: false,

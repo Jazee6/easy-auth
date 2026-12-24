@@ -62,5 +62,6 @@ bunx wrangler d1 execute DB --local --command "UPDATE user SET role = 'admin' WH
 ## Security and operations
 
 - Choose a stable `BETTER_AUTH_URL` before registering the first Passkey. Passkeys bind to that URL's hostname and origin; existing Passkeys stop working after a domain change.
+- D1 rate limiting covers state-changing requests and Passkey sign-in options. To protect the Free Tier quota from floods of other `GET` requests, add a Cloudflare WAF rate limiting rule for `/api/auth/*`, for example 50 requests per 10 seconds per IP.
 - Review and adapt the Privacy Policy and Terms of Service pages for the actual operator before deployment.
 - Two-Factor Authentication Recovery is restricted to authorized operators; see [`docs/two-factor-recovery.md`](./docs/two-factor-recovery.md).

@@ -3,7 +3,11 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 
-import { purgeExpiredAuthData, RATE_LIMIT_ROW_RETENTION_MS } from "./maintenance";
+import {
+  purgeExpiredAuthData,
+  RATE_LIMIT_ROW_RETENTION_MS,
+  REFRESH_TOKEN_ROW_RETENTION_MS,
+} from "./maintenance";
 
 let miniflare: Miniflare;
 let database: D1Database;
@@ -43,7 +47,7 @@ async function ids(table: string): Promise<string[]> {
 }
 
 describe("Expired auth data purge", () => {
-  test("deletes only expired Sessions, verifications and stale rate-limit rows", async () => {
+  test("deletes only expired tokens, Sessions, verifications and stale rate-limit rows", async () => {
     const now = Date.UTC(2030, 0, 1);
     await database.batch([
       database
@@ -51,6 +55,30 @@ describe("Expired auth data purge", () => {
           "INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES ('u1', 'U', 'u@example.com', 1, ?, ?)",
         )
         .bind(now, now),
+      database.prepare(
+        "INSERT INTO oauth_client (id, client_id, redirect_uris, user_id) VALUES ('c1', 'c1', '[]', 'u1')",
+      ),
+      ...[
+        ["refresh-expired", now - REFRESH_TOKEN_ROW_RETENTION_MS - 1],
+        ["refresh-just-expired", now - 1],
+        ["refresh-live", now + 60_000],
+      ].map(([id, expiresAt]) =>
+        database
+          .prepare(
+            "INSERT INTO oauth_refresh_token (id, token, client_id, user_id, expires_at, created_at, scopes) VALUES (?1, ?1, 'c1', 'u1', ?2, ?3, '[]')",
+          )
+          .bind(id, expiresAt, now),
+      ),
+      ...[
+        ["access-expired", now - 1, "refresh-live"],
+        ["access-live", now + 60_000, "refresh-just-expired"],
+      ].map(([id, expiresAt, refreshId]) =>
+        database
+          .prepare(
+            "INSERT INTO oauth_access_token (id, token, client_id, user_id, refresh_id, expires_at, created_at, scopes) VALUES (?1, ?1, 'c1', 'u1', ?2, ?3, ?4, '[]')",
+          )
+          .bind(id, refreshId, expiresAt, now),
+      ),
       ...[
         ["session-expired", now - 1],
         ["session-live", now + 60_000],
@@ -82,10 +110,14 @@ describe("Expired auth data purge", () => {
     ]);
 
     expect(await purgeExpiredAuthData(database, now)).toEqual({
+      accessTokens: 1,
+      refreshTokens: 1,
       sessions: 1,
       verifications: 1,
       rateLimits: 1,
     });
+    expect(await ids("oauth_access_token")).toEqual(["access-live"]);
+    expect(await ids("oauth_refresh_token")).toEqual(["refresh-just-expired", "refresh-live"]);
     expect(await ids("session")).toEqual(["session-live"]);
     expect(await ids("verification")).toEqual(["verification-live"]);
     expect(await ids("rate_limit")).toEqual(["rate-limit-recent"]);
