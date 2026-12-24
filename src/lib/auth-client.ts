@@ -34,6 +34,13 @@ export function redirectAfterLogout(): void {
   window.location.assign(getPostLogoutRedirect());
 }
 
+/** Signs out and restarts the pending authorization at the login page with its signed query. */
+export async function signInWithAnotherAccount(): Promise<void> {
+  const result = await authClient.signOut();
+  if (result.error) throw result.error;
+  window.location.assign(`/login${window.location.search}`);
+}
+
 export function hasPendingOAuthFlow(): boolean {
   if (typeof window === "undefined") return false;
   const search = new URLSearchParams(window.location.search);

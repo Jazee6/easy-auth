@@ -8,6 +8,7 @@ import {
   Pencil,
   RotateCcw,
   Trash2,
+  UsersRound,
 } from "lucide-react";
 
 import { OAuthClientDialog, type OAuthClientDialogClient } from "@/components/oauth-client-dialog";
@@ -36,7 +37,7 @@ import {
 import { toast } from "@/components/ui/toast";
 import { deleteOAuthClient, setOAuthClientDisabled } from "@/lib/oauth-server";
 import { getOAuthManagementActionError } from "@/lib/oauth-policy";
-import { useRouter } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 
 export function OAuthClientActions({ client }: { client: OAuthClientDialogClient }) {
   const router = useRouter();
@@ -139,6 +140,18 @@ export function OAuthClientActions({ client }: { client: OAuthClientDialogClient
           <DropdownMenuItem onClick={() => setEditOpen(true)}>
             <Pencil />
             Edit
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            render={
+              <Link
+                to="/admin/clients/$clientId/access"
+                params={{ clientId: client.clientId }}
+                search={{ page: 1 }}
+              />
+            }
+          >
+            <UsersRound />
+            Manage access
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setActivityOpen(true)}>
             <Eye />

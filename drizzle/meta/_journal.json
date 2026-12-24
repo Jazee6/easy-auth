@@ -29,6 +29,13 @@
       "when": 1794399369036,
       "tag": "0003_external_identity_unique_and_expiry_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798123354219,
+      "tag": "0004_application_access",
+      "breakpoints": true
     }
   ]
 }

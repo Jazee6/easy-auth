@@ -208,6 +208,7 @@ const oauthManagementActionErrors = {
   status: "Unable to change the client status. Try again.",
   rotate: "Unable to rotate the client secret. Try again.",
   delete: "Unable to delete the OAuth client. Try again.",
+  access: "Unable to change access. Try again.",
 } as const;
 
 export function getOAuthManagementActionError(

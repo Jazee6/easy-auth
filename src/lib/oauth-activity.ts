@@ -1,5 +1,13 @@
 export type OAuthClientAuditAction =
-  "create" | "update" | "disable" | "enable" | "rotate-secret" | "delete";
+  | "create"
+  | "update"
+  | "disable"
+  | "enable"
+  | "rotate-secret"
+  | "set-access-mode"
+  | "add-access"
+  | "remove-access"
+  | "delete";
 
 export interface OAuthClientActivityRecord {
   id: string;
@@ -19,7 +27,15 @@ export interface OAuthClientActivityListResult {
 }
 
 export type OAuthClientActivityIcon =
-  "registered" | "updated" | "disabled" | "enabled" | "rotated" | "deleted";
+  | "registered"
+  | "updated"
+  | "disabled"
+  | "enabled"
+  | "rotated"
+  | "access-mode"
+  | "access-added"
+  | "access-removed"
+  | "deleted";
 
 export interface OAuthClientActivityEvent {
   title: string;
@@ -67,6 +83,11 @@ function formatRegistration(summary: string): string {
   return `Registered as ${titleCase(applicationType)} · ${titleCase(authentication)}.`;
 }
 
+function formatAccessListChange(summary: string): string {
+  const { accountId } = parseSummary(summary);
+  return typeof accountId === "string" ? `Account ID: ${accountId}` : "The access list changed.";
+}
+
 export function formatOAuthClientActivityEvent(
   record: Pick<OAuthClientActivityRecord, "action" | "summary">,
 ): OAuthClientActivityEvent {
@@ -102,6 +123,28 @@ export function formatOAuthClientActivityEvent(
         title: "Client secret rotated",
         summary: "The previous secret stopped working immediately.",
         icon: "rotated",
+      };
+    case "set-access-mode": {
+      const isRestricted = parseSummary(record.summary).accessMode === "restricted";
+      return {
+        title: isRestricted ? "Access restricted" : "Access opened",
+        summary: isRestricted
+          ? "Only accounts on the access list can use this application. Tokens of other accounts were removed."
+          : "Every account can use this application.",
+        icon: "access-mode",
+      };
+    }
+    case "add-access":
+      return {
+        title: "Account added to access list",
+        summary: formatAccessListChange(record.summary),
+        icon: "access-added",
+      };
+    case "remove-access":
+      return {
+        title: "Account removed from access list",
+        summary: formatAccessListChange(record.summary),
+        icon: "access-removed",
       };
     case "delete":
       return {

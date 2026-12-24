@@ -4,7 +4,7 @@ import { and, desc, eq } from "drizzle-orm";
 import * as v from "valibot";
 
 import { db } from "@/db";
-import { oauthClient, oauthClientAudit, oauthConsent } from "@/db/schema";
+import { oauthClient, oauthClientAccess, oauthClientAudit, oauthConsent, user } from "@/db/schema";
 import { auth } from "./auth";
 import { getAuthoritativeSession } from "./authoritative-session";
 import {
@@ -12,9 +12,18 @@ import {
   type OAuthClientActivityListResult,
 } from "./oauth-activity";
 import {
+  applicationAccessModes,
+  countAccountsLosingAccess,
+  listApplicationAccess,
+  searchAccessCandidates,
+} from "./oauth-access";
+import {
+  addApplicationAccessAtomically,
   deleteOAuthClientAtomically,
+  removeApplicationAccessAtomically,
   revokeApplicationAuthorizationAtomically,
   rotateOAuthClientSecretAtomically,
+  setApplicationAccessModeAtomically,
   setOAuthClientDisabledAtomically,
   updateOAuthClientAtomically,
 } from "./oauth-management";
@@ -39,6 +48,21 @@ const clientIdSchema = v.object({
 const enabledSchema = v.object({
   clientId: clientIdSchema.entries.clientId,
   disabled: v.boolean(),
+});
+
+const accessModeSchema = v.object({
+  clientId: clientIdSchema.entries.clientId,
+  accessMode: v.picklist(applicationAccessModes),
+});
+
+const accessAccountSchema = v.object({
+  clientId: clientIdSchema.entries.clientId,
+  accountId: v.pipe(v.string(), v.nonEmpty()),
+});
+
+const accessSearchSchema = v.object({
+  clientId: clientIdSchema.entries.clientId,
+  query: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(200)),
 });
 
 const activityColumns = {
@@ -105,6 +129,7 @@ export const listOAuthClients = createServerFn({ method: "GET" }).handler(async 
       redirectUris: oauthClient.redirectUris,
       postLogoutRedirectUris: oauthClient.postLogoutRedirectUris,
       disabled: oauthClient.disabled,
+      accessMode: oauthClient.accessMode,
       createdAt: oauthClient.createdAt,
       updatedAt: oauthClient.updatedAt,
     })
@@ -299,6 +324,116 @@ export const deleteOAuthClient = createServerFn({ method: "POST" })
     return { deleted: true };
   });
 
+/** Null when the client does not exist or belongs to another Administrator (ADR-0003). */
+export const getApplicationAccess = createServerFn({ method: "GET" })
+  .validator((input: { clientId: string; page: number }) => ({
+    ...v.parse(clientIdSchema, input),
+    page: normalizePageNumber(input.page),
+  }))
+  .handler(async ({ data }) => {
+    const { session } = await requireAdministrator();
+    const [client] = await db
+      .select({
+        clientId: oauthClient.clientId,
+        name: oauthClient.name,
+        accessMode: oauthClient.accessMode,
+      })
+      .from(oauthClient)
+      .where(and(eq(oauthClient.clientId, data.clientId), eq(oauthClient.userId, session.user.id)))
+      .limit(1);
+    if (!client) return null;
+    const [accessList, accountsLosingAccess] = await Promise.all([
+      listApplicationAccess(db.$client, client.clientId, data.page),
+      client.accessMode === "all" ? countAccountsLosingAccess(db.$client, client.clientId) : 0,
+    ]);
+    return { client, accessList, accountsLosingAccess };
+  });
+
+export const searchApplicationAccessCandidates = createServerFn({ method: "GET" })
+  .validator((input: unknown) => v.parse(accessSearchSchema, input))
+  .handler(async ({ data }) => {
+    const { session } = await requireAdministrator();
+    await findOwnedClient(data.clientId, session.user.id);
+    return searchAccessCandidates(db.$client, data.clientId, data.query);
+  });
+
+export const setApplicationAccessMode = createServerFn({ method: "POST" })
+  .validator((input: unknown) => v.parse(accessModeSchema, input))
+  .handler(async ({ data }) => {
+    const { session } = await requireAdministrator();
+    const existing = await findOwnedClient(data.clientId, session.user.id);
+    if (existing.accessMode === data.accessMode) return { updated: false };
+    await setApplicationAccessModeAtomically(db.$client, {
+      clientId: data.clientId,
+      ownerUserId: session.user.id,
+      accessMode: data.accessMode,
+      audit: {
+        id: crypto.randomUUID(),
+        actorUserId: session.user.id,
+        clientName: existing.name ?? data.clientId,
+        action: "set-access-mode",
+        summary: redactAuditSummary({ accessMode: data.accessMode }),
+        createdAt: Date.now(),
+      },
+    });
+    return { updated: true };
+  });
+
+async function isOnAccessList(clientId: string, accountId: string): Promise<boolean> {
+  const total = await db.$count(
+    oauthClientAccess,
+    and(eq(oauthClientAccess.clientId, clientId), eq(oauthClientAccess.userId, accountId)),
+  );
+  return total > 0;
+}
+
+export const addApplicationAccess = createServerFn({ method: "POST" })
+  .validator((input: unknown) => v.parse(accessAccountSchema, input))
+  .handler(async ({ data }) => {
+    const { session } = await requireAdministrator();
+    const existing = await findOwnedClient(data.clientId, session.user.id);
+    if ((await db.$count(user, eq(user.id, data.accountId))) === 0) {
+      throw new Error("Account not found");
+    }
+    if (await isOnAccessList(data.clientId, data.accountId)) return { updated: false };
+    await addApplicationAccessAtomically(db.$client, {
+      clientId: data.clientId,
+      ownerUserId: session.user.id,
+      accountId: data.accountId,
+      audit: {
+        id: crypto.randomUUID(),
+        actorUserId: session.user.id,
+        clientName: existing.name ?? data.clientId,
+        action: "add-access",
+        summary: redactAuditSummary({ accountId: data.accountId }),
+        createdAt: Date.now(),
+      },
+    });
+    return { updated: true };
+  });
+
+export const removeApplicationAccess = createServerFn({ method: "POST" })
+  .validator((input: unknown) => v.parse(accessAccountSchema, input))
+  .handler(async ({ data }) => {
+    const { session } = await requireAdministrator();
+    const existing = await findOwnedClient(data.clientId, session.user.id);
+    if (!(await isOnAccessList(data.clientId, data.accountId))) return { updated: false };
+    await removeApplicationAccessAtomically(db.$client, {
+      clientId: data.clientId,
+      ownerUserId: session.user.id,
+      accountId: data.accountId,
+      audit: {
+        id: crypto.randomUUID(),
+        actorUserId: session.user.id,
+        clientName: existing.name ?? data.clientId,
+        action: "remove-access",
+        summary: redactAuditSummary({ accountId: data.accountId }),
+        createdAt: Date.now(),
+      },
+    });
+    return { updated: true };
+  });
+
 export const listManagementActivity = createServerFn({ method: "GET" })
   .validator((input: Record<string, unknown>) => ({ page: normalizePageNumber(input.page) }))
   .handler(async ({ data }): Promise<OAuthClientActivityListResult> => {
@@ -321,12 +456,16 @@ export const listManagementActivity = createServerFn({ method: "GET" })
 export const getConsentClient = createServerFn({ method: "GET" })
   .validator((input: unknown) => v.parse(clientIdSchema, input))
   .handler(async ({ data }) => {
-    const { headers } = await requireSession();
+    const { headers, session } = await requireSession();
     const client = await auth.api.getOAuthClientPublic({
       headers,
       query: { client_id: data.clientId },
     });
-    return { clientId: client.client_id, name: client.client_name ?? "Trusted application" };
+    return {
+      clientId: client.client_id,
+      name: client.client_name ?? "Trusted application",
+      accountEmail: session.user.email,
+    };
   });
 
 export const listApplicationAuthorizations = createServerFn({ method: "GET" }).handler(async () => {

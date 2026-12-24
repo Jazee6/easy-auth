@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteRouteImport } from './routes/_account/route'
+import { Route as AccessDeniedRouteImport } from './routes/access-denied'
 import { Route as ConsentRouteImport } from './routes/consent'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
@@ -39,6 +40,7 @@ import { Route as AccountAdminAccountsIndexRouteImport } from './routes/_account
 import { Route as AccountAdminAccountsAccountIdRouteImport } from './routes/_account/admin/accounts/$accountId'
 import { Route as AccountAdminClientsIndexRouteImport } from './routes/_account/admin/clients/index'
 import { Route as AccountAdminSecurityActivityIndexRouteImport } from './routes/_account/admin/security-activity/index'
+import { Route as AccountAdminClientsClientIdAccessRouteImport } from './routes/_account/admin/clients/$clientId.access'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -47,6 +49,11 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AccountRouteRoute = AccountRouteRouteImport.update({
   id: '/_account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccessDeniedRoute = AccessDeniedRouteImport.update({
+  id: '/access-denied',
+  path: '/access-denied',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConsentRoute = ConsentRouteImport.update({
@@ -197,9 +204,16 @@ const AccountAdminSecurityActivityIndexRoute =
     path: '/security-activity/',
     getParentRoute: () => AccountAdminRouteRoute,
   } as any)
+const AccountAdminClientsClientIdAccessRoute =
+  AccountAdminClientsClientIdAccessRouteImport.update({
+    id: '/clients/$clientId/access',
+    path: '/clients/$clientId/access',
+    getParentRoute: () => AccountAdminRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/access-denied': typeof AccessDeniedRoute
   '/consent': typeof ConsentRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
@@ -228,9 +242,11 @@ export interface FileRoutesByFullPath {
   '/admin/accounts/': typeof AccountAdminAccountsIndexRoute
   '/admin/clients/': typeof AccountAdminClientsIndexRoute
   '/admin/security-activity/': typeof AccountAdminSecurityActivityIndexRoute
+  '/admin/clients/$clientId/access': typeof AccountAdminClientsClientIdAccessRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/access-denied': typeof AccessDeniedRoute
   '/consent': typeof ConsentRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
@@ -258,11 +274,13 @@ export interface FileRoutesByTo {
   '/admin/accounts': typeof AccountAdminAccountsIndexRoute
   '/admin/clients': typeof AccountAdminClientsIndexRoute
   '/admin/security-activity': typeof AccountAdminSecurityActivityIndexRoute
+  '/admin/clients/$clientId/access': typeof AccountAdminClientsClientIdAccessRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_account': typeof AccountRouteRouteWithChildren
+  '/access-denied': typeof AccessDeniedRoute
   '/consent': typeof ConsentRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
@@ -291,11 +309,13 @@ export interface FileRoutesById {
   '/_account/admin/accounts/': typeof AccountAdminAccountsIndexRoute
   '/_account/admin/clients/': typeof AccountAdminClientsIndexRoute
   '/_account/admin/security-activity/': typeof AccountAdminSecurityActivityIndexRoute
+  '/_account/admin/clients/$clientId/access': typeof AccountAdminClientsClientIdAccessRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/access-denied'
     | '/consent'
     | '/forgot-password'
     | '/login'
@@ -324,9 +344,11 @@ export interface FileRouteTypes {
     | '/admin/accounts/'
     | '/admin/clients/'
     | '/admin/security-activity/'
+    | '/admin/clients/$clientId/access'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/access-denied'
     | '/consent'
     | '/forgot-password'
     | '/login'
@@ -354,10 +376,12 @@ export interface FileRouteTypes {
     | '/admin/accounts'
     | '/admin/clients'
     | '/admin/security-activity'
+    | '/admin/clients/$clientId/access'
   id:
     | '__root__'
     | '/'
     | '/_account'
+    | '/access-denied'
     | '/consent'
     | '/forgot-password'
     | '/login'
@@ -386,11 +410,13 @@ export interface FileRouteTypes {
     | '/_account/admin/accounts/'
     | '/_account/admin/clients/'
     | '/_account/admin/security-activity/'
+    | '/_account/admin/clients/$clientId/access'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountRouteRoute: typeof AccountRouteRouteWithChildren
+  AccessDeniedRoute: typeof AccessDeniedRoute
   ConsentRoute: typeof ConsentRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
@@ -423,6 +449,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AccountRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/access-denied': {
+      id: '/access-denied'
+      path: '/access-denied'
+      fullPath: '/access-denied'
+      preLoaderRoute: typeof AccessDeniedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/consent': {
@@ -621,6 +654,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountAdminSecurityActivityIndexRouteImport
       parentRoute: typeof AccountAdminRouteRoute
     }
+    '/_account/admin/clients/$clientId/access': {
+      id: '/_account/admin/clients/$clientId/access'
+      path: '/clients/$clientId/access'
+      fullPath: '/admin/clients/$clientId/access'
+      preLoaderRoute: typeof AccountAdminClientsClientIdAccessRouteImport
+      parentRoute: typeof AccountAdminRouteRoute
+    }
   }
 }
 
@@ -631,6 +671,7 @@ interface AccountAdminRouteRouteChildren {
   AccountAdminAccountsIndexRoute: typeof AccountAdminAccountsIndexRoute
   AccountAdminClientsIndexRoute: typeof AccountAdminClientsIndexRoute
   AccountAdminSecurityActivityIndexRoute: typeof AccountAdminSecurityActivityIndexRoute
+  AccountAdminClientsClientIdAccessRoute: typeof AccountAdminClientsClientIdAccessRoute
 }
 
 const AccountAdminRouteRouteChildren: AccountAdminRouteRouteChildren = {
@@ -641,6 +682,8 @@ const AccountAdminRouteRouteChildren: AccountAdminRouteRouteChildren = {
   AccountAdminClientsIndexRoute: AccountAdminClientsIndexRoute,
   AccountAdminSecurityActivityIndexRoute:
     AccountAdminSecurityActivityIndexRoute,
+  AccountAdminClientsClientIdAccessRoute:
+    AccountAdminClientsClientIdAccessRoute,
 }
 
 const AccountAdminRouteRouteWithChildren =
@@ -684,6 +727,7 @@ const DotwellKnownOauthAuthorizationServerRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRouteRoute: AccountRouteRouteWithChildren,
+  AccessDeniedRoute: AccessDeniedRoute,
   ConsentRoute: ConsentRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,

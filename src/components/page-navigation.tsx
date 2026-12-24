@@ -18,7 +18,7 @@ export function PageNavigation({
 }: {
   page: number;
   totalPages: number;
-  linkTo: (page: number) => Pick<LinkProps, "to" | "search">;
+  linkTo: (page: number) => Pick<LinkProps, "to" | "params" | "search">;
 }) {
   if (totalPages <= 1) return null;
 

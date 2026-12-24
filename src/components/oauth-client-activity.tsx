@@ -8,6 +8,9 @@ import {
   KeyRound,
   PencilLine,
   Trash2,
+  UserMinus,
+  UserPlus,
+  UsersRound,
 } from "lucide-react";
 
 import { type OAuthClientDialogClient, CopyValueRow } from "@/components/oauth-client-dialog";
@@ -54,6 +57,9 @@ const activityIcons: Record<OAuthClientActivityIcon, typeof ClipboardPlus> = {
   disabled: CircleOff,
   enabled: CircleCheck,
   rotated: KeyRound,
+  "access-mode": UsersRound,
+  "access-added": UserPlus,
+  "access-removed": UserMinus,
   deleted: Trash2,
 };
 

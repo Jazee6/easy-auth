@@ -17,6 +17,7 @@ Live Demo: <https://account.vuiki.com>
 - Account Session inspection, single-Session revocation, and all-Session revocation
 - OAuth 2.1 / OpenID Connect Authorization Code flow, PKCE, refresh tokens, and authorization revocation
 - Public and Confidential OAuth Clients with Web and Native Redirect URI management
+- Per-application access lists that limit who can sign in to an application
 - Administrator interfaces for Accounts, OAuth Clients, Management activity, and Security activity
 - Cloudflare Turnstile, D1-backed rate limiting, and a deployment model designed for Cloudflare Free Tier
 

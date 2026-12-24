@@ -17,6 +17,7 @@ Easy Auth 是面向 Cloudflare 的自托管统一身份入口与 OAuth 2.1 / Ope
 - 账户会话查看、单会话终止与全部会话终止
 - OAuth 2.1 / OpenID Connect 授权码流程、PKCE、刷新令牌和授权撤销
 - 公共与机密 OAuth 客户端、Web 与 Native Redirect URI 管理
+- 按应用设置访问名单，限定哪些账户可以登录
 - 面向管理员的账户、客户端、管理活动和安全活动界面
 - Cloudflare Turnstile、D1 限流与面向 Cloudflare Free Tier 的部署方式
 

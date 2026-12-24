@@ -14,6 +14,10 @@ describe("OAuth client activity formatter", () => {
       ["disable", '{"disabled":true}', "Client disabled"],
       ["enable", '{"disabled":false}', "Client enabled"],
       ["rotate-secret", '{"changed":[]}', "Client secret rotated"],
+      ["set-access-mode", '{"accessMode":"restricted"}', "Access restricted"],
+      ["set-access-mode", '{"accessMode":"all"}', "Access opened"],
+      ["add-access", '{"accountId":"account-1"}', "Account added to access list"],
+      ["remove-access", '{"accountId":"account-1"}', "Account removed from access list"],
       ["delete", '{"deleted":true}', "Client deleted"],
     ] as const;
 

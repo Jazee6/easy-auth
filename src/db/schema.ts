@@ -1,5 +1,12 @@
 import { relations, sql } from "drizzle-orm";
-import { sqliteTable, text, integer, index, uniqueIndex } from "drizzle-orm/sqlite-core";
+import {
+  sqliteTable,
+  text,
+  integer,
+  index,
+  primaryKey,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 
 export const user = sqliteTable("user", {
   id: text("id").primaryKey(),
@@ -175,8 +182,32 @@ export const oauthClient = sqliteTable(
     }).default(false),
     referenceId: text("reference_id"),
     metadata: text("metadata", { mode: "json" }),
+    // Owned by Easy Auth; Better Auth's generated schema does not have it (ADR-0008).
+    accessMode: text("access_mode", { enum: ["all", "restricted"] })
+      .default("all")
+      .notNull(),
   },
   (table) => [index("oauthClient_userId_idx").on(table.userId)],
+);
+
+/** Accounts an OAuth client's owner allows while its access mode is "restricted". */
+export const oauthClientAccess = sqliteTable(
+  "oauth_client_access",
+  {
+    clientId: text("client_id")
+      .notNull()
+      .references(() => oauthClient.clientId, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+      .notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.clientId, table.userId] }),
+    index("oauthClientAccess_userId_idx").on(table.userId),
+  ],
 );
 
 export const oauthResource = sqliteTable("oauth_resource", {
@@ -335,7 +366,17 @@ export const oauthClientAudit = sqliteTable(
     clientId: text("client_id").notNull(),
     clientName: text("client_name").notNull(),
     action: text("action", {
-      enum: ["create", "update", "disable", "enable", "rotate-secret", "delete"],
+      enum: [
+        "create",
+        "update",
+        "disable",
+        "enable",
+        "rotate-secret",
+        "set-access-mode",
+        "add-access",
+        "remove-access",
+        "delete",
+      ],
     }).notNull(),
     summary: text("summary").notNull(),
     createdAt: integer("created_at", { mode: "timestamp_ms" })

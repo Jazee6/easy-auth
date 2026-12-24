@@ -1,8 +1,18 @@
+import type { ApplicationAccessMode } from "./oauth-access";
+
 export interface OAuthClientAuditWrite {
   id: string;
   actorUserId: string;
   clientName: string;
-  action: "update" | "disable" | "enable" | "rotate-secret" | "delete";
+  action:
+    | "update"
+    | "disable"
+    | "enable"
+    | "rotate-secret"
+    | "set-access-mode"
+    | "add-access"
+    | "remove-access"
+    | "delete";
   summary: string;
   createdAt: number;
 }
@@ -79,6 +89,63 @@ export async function setOAuthClientDisabledAtomically(
   ]);
 }
 
+/**
+ * Removes the codes and tokens of every Account the client's current access rules leave out.
+ * Application Authorizations stay: only the Account itself withdraws that decision.
+ */
+function deleteTokensWithoutAccess(database: D1Database, clientId: string): D1PreparedStatement[] {
+  const isRestricted =
+    "EXISTS (SELECT 1 FROM oauth_client WHERE client_id = ?1 AND access_mode = 'restricted')";
+  const listed = "(SELECT user_id FROM oauth_client_access WHERE client_id = ?1)";
+  return [
+    `DELETE FROM verification WHERE json_valid(value) AND json_extract(value, '$.type') = 'authorization_code' AND json_extract(value, '$.query.client_id') = ?1 AND json_extract(value, '$.userId') NOT IN ${listed} AND ${isRestricted}`,
+    `DELETE FROM oauth_access_token WHERE client_id = ?1 AND user_id NOT IN ${listed} AND ${isRestricted}`,
+    `DELETE FROM oauth_refresh_token WHERE client_id = ?1 AND user_id NOT IN ${listed} AND ${isRestricted}`,
+  ].map((statement) => database.prepare(statement).bind(clientId));
+}
+
+export async function setApplicationAccessModeAtomically(
+  database: D1Database,
+  mutation: OwnedOAuthClientMutation & { accessMode: ApplicationAccessMode },
+): Promise<void> {
+  await database.batch([
+    database
+      .prepare(
+        "UPDATE oauth_client SET access_mode = ?, updated_at = ? WHERE client_id = ? AND user_id = ?",
+      )
+      .bind(mutation.accessMode, mutation.audit.createdAt, mutation.clientId, mutation.ownerUserId),
+    ...deleteTokensWithoutAccess(database, mutation.clientId),
+    auditStatement(database, mutation),
+  ]);
+}
+
+export async function addApplicationAccessAtomically(
+  database: D1Database,
+  mutation: OwnedOAuthClientMutation & { accountId: string },
+): Promise<void> {
+  await database.batch([
+    database
+      .prepare(
+        "INSERT INTO oauth_client_access (client_id, user_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+      )
+      .bind(mutation.clientId, mutation.accountId, mutation.audit.createdAt),
+    auditStatement(database, mutation),
+  ]);
+}
+
+export async function removeApplicationAccessAtomically(
+  database: D1Database,
+  mutation: OwnedOAuthClientMutation & { accountId: string },
+): Promise<void> {
+  await database.batch([
+    database
+      .prepare("DELETE FROM oauth_client_access WHERE client_id = ? AND user_id = ?")
+      .bind(mutation.clientId, mutation.accountId),
+    ...deleteTokensWithoutAccess(database, mutation.clientId),
+    auditStatement(database, mutation),
+  ]);
+}
+
 export const OAUTH_CLIENT_SECRET_PREFIX = "ea_cs_";
 
 /**
@@ -134,6 +201,7 @@ export async function deleteOAuthClientAtomically(
     database
       .prepare("DELETE FROM oauth_client_resource WHERE client_id = ?")
       .bind(mutation.clientId),
+    database.prepare("DELETE FROM oauth_client_access WHERE client_id = ?").bind(mutation.clientId),
     database
       .prepare("DELETE FROM oauth_client WHERE client_id = ? AND user_id = ?")
       .bind(mutation.clientId, mutation.ownerUserId),

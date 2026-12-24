@@ -48,8 +48,8 @@ function PrivacyPolicyPage() {
         </li>
         <li>
           <strong>Administrative information:</strong> trusted-application registrations,
-          configuration, contacts, redirect addresses, and management activity if you administer the
-          identity domain.
+          configuration, contacts, redirect addresses, access lists of accounts allowed to use an
+          application, and management activity.
         </li>
         <li>
           <strong>Communications:</strong> information needed to send and manage account

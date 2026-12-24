@@ -43,6 +43,7 @@ import {
   scheduleBackgroundTask,
   type AuthEmailSender,
 } from "./email-service";
+import { createApplicationAccessPolicy } from "./oauth-access-policy";
 import { hasAdministratorRole, isDirectOAuthManagementPath } from "./oauth-policy";
 import {
   createTwoFactorManagementPlugin,
@@ -287,6 +288,7 @@ export function createEasyAuth({
           refreshToken: "ea_rt_",
         },
         clientPrivileges: ({ user }) => hasAdministratorRole(user?.role),
+        ...createApplicationAccessPolicy(environment.DB),
       }),
       passkey({
         rpID: rpConfig.rpID,
