@@ -76,7 +76,7 @@ function endpointInventory(): string[] {
 }
 
 /**
- * Every HTTP-reachable Better Auth endpoint, as reviewed for Better Auth 1.7.6.
+ * Every HTTP-reachable Better Auth endpoint, as reviewed for Better Auth 1.7.32.
  * A dependency upgrade that adds, removes or re-exposes an endpoint fails this
  * test, so the new surface is reviewed before it ships.
  */
@@ -135,6 +135,7 @@ const reviewedEndpointInventory = [
   "POST /get-session",
   "POST /link-social",
   "POST /oauth2/authorize",
+  "POST /oauth2/client/rotate-keys",
   "POST /oauth2/client/rotate-secret",
   "POST /oauth2/consent",
   "POST /oauth2/continue",

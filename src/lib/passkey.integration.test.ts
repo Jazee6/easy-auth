@@ -84,6 +84,16 @@ async function getAuth(path: string, cookie?: string): Promise<Response> {
   );
 }
 
+/** Options responses may refresh Session cookies too, so pick the challenge cookie by name. */
+function challengeCookieFrom(response: Response): string {
+  const cookie = response.headers
+    .getSetCookie()
+    .map((value) => value.split(";", 1)[0] ?? "")
+    .find((pair) => pair.includes("better-auth-passkey"));
+  if (!cookie) throw new Error("Options response did not set a challenge cookie");
+  return cookie;
+}
+
 function generateSyntheticCredential() {
   const { publicKey, privateKey } = crypto.generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   const jwk = publicKey.export({ format: "jwk" });
@@ -737,10 +747,10 @@ describe("Passkey integration and security policy", () => {
   test("synthetic WebAuthn HTTP registration: UV true succeeds and UV false is rejected", async () => {
     const user = await createAccount("user-synth-reg");
 
-    // 1. UV = false: Rejected by afterVerification, no credential persisted in DB
+    // 1. UV = false: Rejected, no credential persisted in DB
     const optResFalse = await getAuth("/passkey/generate-register-options", user.cookie);
     expect(optResFalse.status).toBe(200);
-    const challengeCookieFalse = optResFalse.headers.get("set-cookie")?.split(";", 1)[0] ?? "";
+    const challengeCookieFalse = challengeCookieFrom(optResFalse);
     const optsFalse = (await optResFalse.json()) as { challenge: string };
 
     const credFalse = generateSyntheticCredential();
@@ -759,7 +769,7 @@ describe("Passkey integration and security policy", () => {
     );
     expect(verifyResFalse.status).toBe(400);
     const errPayloadFalse = (await verifyResFalse.json()) as { code: string };
-    expect(errPayloadFalse.code).toBe("USER_VERIFICATION_REQUIRED");
+    expect(errPayloadFalse.code).toBe("FAILED_TO_VERIFY_REGISTRATION");
 
     const passkeyCountFalse = await database
       .prepare("SELECT count(*) as count FROM passkey WHERE credential_id = ?")
@@ -770,7 +780,7 @@ describe("Passkey integration and security policy", () => {
     // 2. UV = true: Succeeds, credential persisted in DB
     const optResTrue = await getAuth("/passkey/generate-register-options", user.cookie);
     expect(optResTrue.status).toBe(200);
-    const challengeCookieTrue = optResTrue.headers.get("set-cookie")?.split(";", 1)[0] ?? "";
+    const challengeCookieTrue = challengeCookieFrom(optResTrue);
     const optsTrue = (await optResTrue.json()) as { challenge: string };
 
     const credTrue = generateSyntheticCredential();
@@ -806,7 +816,7 @@ describe("Passkey integration and security policy", () => {
 
     // 4. Wrong origin in clientDataJSON is rejected
     const optResOrigin = await getAuth("/passkey/generate-register-options", user.cookie);
-    const challengeCookieOrigin = optResOrigin.headers.get("set-cookie")?.split(";", 1)[0] ?? "";
+    const challengeCookieOrigin = challengeCookieFrom(optResOrigin);
     const optsOrigin = (await optResOrigin.json()) as { challenge: string };
 
     const credOrigin = generateSyntheticCredential();
@@ -831,7 +841,7 @@ describe("Passkey integration and security policy", () => {
 
     // Register a valid passkey via HTTP endpoint first
     const optRes = await getAuth("/passkey/generate-register-options", user.cookie);
-    const challengeCookie = optRes.headers.get("set-cookie")?.split(";", 1)[0] ?? "";
+    const challengeCookie = challengeCookieFrom(optRes);
     const opts = (await optRes.json()) as { challenge: string };
 
     const cred = generateSyntheticCredential();
@@ -862,8 +872,7 @@ describe("Passkey integration and security policy", () => {
     // 1. Authenticate with UV = false: Rejected, no session persisted
     const authOptResFalse = await getAuth("/passkey/generate-authenticate-options");
     expect(authOptResFalse.status).toBe(200);
-    const authChallengeCookieFalse =
-      authOptResFalse.headers.get("set-cookie")?.split(";", 1)[0] ?? "";
+    const authChallengeCookieFalse = challengeCookieFrom(authOptResFalse);
     const authOptsFalse = (await authOptResFalse.json()) as { challenge: string };
 
     const synthAuthFalse = createSyntheticAuthenticationResponse({
@@ -880,9 +889,9 @@ describe("Passkey integration and security policy", () => {
       { response: synthAuthFalse },
       authChallengeCookieFalse,
     );
-    expect(authResFalse.status).toBe(401);
+    expect(authResFalse.status).toBe(400);
     const authErrFalse = (await authResFalse.json()) as { code: string };
-    expect(authErrFalse.code).toBe("USER_VERIFICATION_REQUIRED");
+    expect(authErrFalse.code).toBe("AUTHENTICATION_FAILED");
 
     const sessionCountAfterFalse =
       (
@@ -896,8 +905,7 @@ describe("Passkey integration and security policy", () => {
     // 2. Authenticate with UV = true: Succeeds, session created
     const authOptResTrue = await getAuth("/passkey/generate-authenticate-options");
     expect(authOptResTrue.status).toBe(200);
-    const authChallengeCookieTrue =
-      authOptResTrue.headers.get("set-cookie")?.split(";", 1)[0] ?? "";
+    const authChallengeCookieTrue = challengeCookieFrom(authOptResTrue);
     const authOptsTrue = (await authOptResTrue.json()) as { challenge: string };
 
     const synthAuthTrue = createSyntheticAuthenticationResponse({
@@ -943,7 +951,7 @@ describe("Passkey integration and security policy", () => {
     // Expired challenges must not establish a session even with a valid signature.
     const expiredOptionsResponse = await getAuth("/passkey/generate-authenticate-options");
     expect(expiredOptionsResponse.status).toBe(200);
-    const expiredCookie = expiredOptionsResponse.headers.get("set-cookie")?.split(";", 1)[0] ?? "";
+    const expiredCookie = challengeCookieFrom(expiredOptionsResponse);
     const expiredOptions = (await expiredOptionsResponse.json()) as { challenge: string };
     const expiredChallenge = await database
       .prepare(
@@ -977,8 +985,7 @@ describe("Passkey integration and security policy", () => {
 
     // 4. Wrong origin in assertion clientDataJSON is rejected
     const authOptResOrigin = await getAuth("/passkey/generate-authenticate-options");
-    const authChallengeCookieOrigin =
-      authOptResOrigin.headers.get("set-cookie")?.split(";", 1)[0] ?? "";
+    const authChallengeCookieOrigin = challengeCookieFrom(authOptResOrigin);
     const authOptsOrigin = (await authOptResOrigin.json()) as { challenge: string };
 
     const synthAuthWrongOrigin = createSyntheticAuthenticationResponse({
@@ -1027,7 +1034,7 @@ describe("Passkey integration and security policy", () => {
     // 3. Passkey belonging to banned account cannot authenticate
     const userForBanAuth = await createAccount("user-synth-ban-auth");
     const regOptRes = await getAuth("/passkey/generate-register-options", userForBanAuth.cookie);
-    const challengeCookie = regOptRes.headers.get("set-cookie")?.split(";", 1)[0] ?? "";
+    const challengeCookie = challengeCookieFrom(regOptRes);
     const regOpts = (await regOptRes.json()) as { challenge: string };
 
     const cred = generateSyntheticCredential();
@@ -1053,7 +1060,7 @@ describe("Passkey integration and security policy", () => {
       .run();
 
     const authOptRes = await getAuth("/passkey/generate-authenticate-options");
-    const authChallengeCookie = authOptRes.headers.get("set-cookie")?.split(";", 1)[0] ?? "";
+    const authChallengeCookie = challengeCookieFrom(authOptRes);
     const authOpts = (await authOptRes.json()) as { challenge: string };
 
     const synthAuth = createSyntheticAuthenticationResponse({
@@ -1080,7 +1087,7 @@ describe("Passkey integration and security policy", () => {
 
     // 1. Register passkey for this user
     const regOptRes = await getAuth("/passkey/generate-register-options", user.cookie);
-    const challengeCookie = regOptRes.headers.get("set-cookie")?.split(";", 1)[0] ?? "";
+    const challengeCookie = challengeCookieFrom(regOptRes);
     const regOpts = (await regOptRes.json()) as { challenge: string };
 
     const cred = generateSyntheticCredential();
@@ -1132,7 +1139,7 @@ describe("Passkey integration and security policy", () => {
 
     // 4. Passkey authentication succeeds directly without 2FA challenge
     const authOptRes = await getAuth("/passkey/generate-authenticate-options");
-    const authChallengeCookie = authOptRes.headers.get("set-cookie")?.split(";", 1)[0] ?? "";
+    const authChallengeCookie = challengeCookieFrom(authOptRes);
     const authOpts = (await authOptRes.json()) as { challenge: string };
 
     const synthAuth = createSyntheticAuthenticationResponse({
@@ -1189,46 +1196,6 @@ describe("Passkey integration and security policy", () => {
       }),
     );
     expect(crossRes.status).toBe(403);
-  });
-
-  test("authentication-options after hook preserves error status and challenge cookies", async () => {
-    // 1. Successful authentication-options request preserves status 200 and challenge cookie
-    const successRes = await getAuth("/passkey/generate-authenticate-options");
-    expect(successRes.status).toBe(200);
-    expect(successRes.headers.get("set-cookie")?.includes("better-auth-passkey")).toBe(true);
-    const successData = (await successRes.json()) as { userVerification?: string };
-    expect(successData.userVerification).toBe("required");
-
-    // 2. The after hook does not transform error responses into 200
-    const passkeyMgmtPlugin = auth.options.plugins.find(
-      (p) => p.id === "easy-auth-passkey-management",
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- reaches into plugin internals
-    ) as any;
-    expect(Boolean(passkeyMgmtPlugin)).toBe(true);
-    const afterHook = passkeyMgmtPlugin?.hooks?.after?.[0];
-    expect(Boolean(afterHook)).toBe(true);
-
-    // Error Response (e.g. 500) must NOT be rewritten
-    const mockErrorResponse = new Response(JSON.stringify({ error: "Server failure" }), {
-      status: 500,
-      headers: { "content-type": "application/json" },
-    });
-    const mockCtxError = {
-      path: "/passkey/generate-authenticate-options",
-      context: { returned: mockErrorResponse },
-      json: (data: unknown) => new Response(JSON.stringify(data)),
-    };
-    const handlerResult = await afterHook.handler(mockCtxError);
-    expect(handlerResult).toBeUndefined();
-
-    // Error object must NOT be rewritten
-    const mockCtxErrorObj = {
-      path: "/passkey/generate-authenticate-options",
-      context: { returned: { error: { message: "Failed", status: 400 } } },
-      json: (data: unknown) => new Response(JSON.stringify(data)),
-    };
-    const handlerResultObj = await afterHook.handler(mockCtxErrorObj);
-    expect(handlerResultObj).toBeUndefined();
   });
 
   test("return-flow and cancellation policy integration", async () => {

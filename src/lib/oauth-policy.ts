@@ -95,6 +95,8 @@ const directOAuthManagementPaths = new Set([
   "/oauth2/create-client",
   "/oauth2/update-client",
   "/oauth2/client/rotate-secret",
+  // Self-service key rotation for private_key_jwt clients, which Easy Auth never registers.
+  "/oauth2/client/rotate-keys",
   "/oauth2/delete-client",
   "/oauth2/delete-consent",
   "/oauth2/update-consent",

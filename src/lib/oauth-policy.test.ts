@@ -153,6 +153,7 @@ describe("OAuth management policy", () => {
       "/oauth2/create-client",
       "/oauth2/update-client",
       "/oauth2/client/rotate-secret",
+      "/oauth2/client/rotate-keys",
       "/oauth2/delete-client",
       "/oauth2/delete-consent",
       "/oauth2/update-consent",

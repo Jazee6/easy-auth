@@ -313,30 +313,16 @@ export function createEasyAuth({
         rpID: rpConfig.rpID,
         origin: rpConfig.origin,
         rpName: rpConfig.rpName,
+        // "required" is enforced by the plugin for both registration and authentication.
         authenticatorSelection: {
           userVerification: "required",
           residentKey: "preferred",
         },
         registration: {
           requireSession: true,
-          async afterVerification({ verification }) {
-            if (!verification.registrationInfo?.userVerified) {
-              throw APIError.from("BAD_REQUEST", {
-                code: "USER_VERIFICATION_REQUIRED",
-                message: "User verification is required for passkey registration",
-              });
-            }
-          },
         },
         authentication: {
           async afterVerification({ verification }) {
-            if (!verification.authenticationInfo?.userVerified) {
-              throw APIError.from("UNAUTHORIZED", {
-                code: "USER_VERIFICATION_REQUIRED",
-                message: "User verification is required for passkey authentication",
-              });
-            }
-
             const credentialId = verification.authenticationInfo.credentialID;
             const targetUser = await environment.DB.prepare(
               `SELECT user.id, user.banned, user.ban_expires, user.email_verified

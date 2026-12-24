@@ -241,42 +241,6 @@ export function createPasskeyManagementPlugin(database: D1Database) {
           }),
         },
       ],
-      after: [
-        {
-          matcher(ctx: { path?: string }) {
-            return ctx.path === "/passkey/generate-authenticate-options";
-          },
-          handler: createAuthMiddleware(async (ctx) => {
-            const returned = ctx.context.returned;
-            if (returned instanceof Response) {
-              if (returned.status < 200 || returned.status >= 300) {
-                return;
-              }
-              try {
-                const data = (await returned.clone().json()) as Record<string, unknown>;
-                const modified = { ...data, userVerification: "required" };
-                const headers = new Headers(returned.headers);
-                headers.set("content-type", "application/json");
-                return new Response(JSON.stringify(modified), {
-                  status: returned.status,
-                  statusText: returned.statusText,
-                  headers,
-                });
-              } catch {
-                return;
-              }
-            } else if (typeof returned === "object" && returned !== null) {
-              if ("error" in returned && Boolean((returned as { error: unknown }).error)) {
-                return;
-              }
-              return ctx.json({
-                ...(returned as Record<string, unknown>),
-                userVerification: "required",
-              });
-            }
-          }),
-        },
-      ],
     },
   };
 }

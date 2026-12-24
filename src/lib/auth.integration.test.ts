@@ -1069,8 +1069,7 @@ describe("OAuth HTTP integration", () => {
 });
 
 describe("RP-Initiated Logout HTTP integration", () => {
-  // The provider normalizes a non-loopback http issuer to https when checking
-  // id_token_hint, so this suite runs on an https base URL like production.
+  // Runs on an https base URL like production.
   const LOGOUT_BASE_URL = "https://easy-auth.test";
   const redirectUri = "https://logout-client.example/callback";
   const postLogoutRedirectUri = "https://logout-client.example/signed-out";
@@ -1158,8 +1157,9 @@ describe("RP-Initiated Logout HTTP integration", () => {
     return { client, accountCookie };
   }
 
-  async function issueIdToken(clientId: string, accountCookie: string): Promise<string> {
-    const verifier = "logout-verifier-that-is-at-least-forty-three-characters-long";
+  const verifier = "logout-verifier-that-is-at-least-forty-three-characters-long";
+
+  async function issueCode(clientId: string, accountCookie: string, scope: string) {
     const challenge = Buffer.from(
       await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)),
     ).toString("base64url");
@@ -1167,7 +1167,7 @@ describe("RP-Initiated Logout HTTP integration", () => {
       client_id: clientId,
       redirect_uri: redirectUri,
       response_type: "code",
-      scope: "openid",
+      scope,
       state: "logout-state",
       code_challenge: challenge,
       code_challenge_method: "S256",
@@ -1188,19 +1188,30 @@ describe("RP-Initiated Logout HTTP integration", () => {
     const consent = (await consentResponse.json()) as { url?: string };
     const code = consent.url ? new URL(consent.url).searchParams.get("code") : null;
     if (!code) throw new Error("Consent did not issue an authorization code");
-    const tokenResponse = await logoutRequest("/oauth2/token", {
+    return code;
+  }
+
+  function requestTokens(clientId: string, grant: Record<string, string>): Promise<Response> {
+    return logoutRequest("/oauth2/token", {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        grant_type: "authorization_code",
-        client_id: clientId,
-        redirect_uri: redirectUri,
-        code,
-        code_verifier: verifier,
-      }),
+      body: new URLSearchParams({ client_id: clientId, ...grant }),
     });
-    expect(tokenResponse.status).toBe(200);
-    return ((await tokenResponse.json()) as { id_token: string }).id_token;
+  }
+
+  function redeemCode(clientId: string, code: string): Promise<Response> {
+    return requestTokens(clientId, {
+      grant_type: "authorization_code",
+      redirect_uri: redirectUri,
+      code,
+      code_verifier: verifier,
+    });
+  }
+
+  async function issueTokens(clientId: string, accountCookie: string, scope = "openid") {
+    const response = await redeemCode(clientId, await issueCode(clientId, accountCookie, scope));
+    expect(response.status).toBe(200);
+    return (await response.json()) as { id_token: string; refresh_token?: string };
   }
 
   test("registers clients with end session enabled and ends the hinted session without confirmation", async () => {
@@ -1208,7 +1219,7 @@ describe("RP-Initiated Logout HTTP integration", () => {
     expect(client.enable_end_session).toBe(true);
     expect(client.post_logout_redirect_uris).toEqual([postLogoutRedirectUri]);
 
-    const idToken = await issueIdToken(client.client_id, accountCookie);
+    const { id_token: idToken } = await issueTokens(client.client_id, accountCookie);
     const jwks = (await (await logoutRequest("/jwks")).json()) as JSONWebKeySet;
     const { payload } = await jwtVerify(idToken, createLocalJWKSet(jwks));
     expect(typeof payload.sid).toBe("string");
@@ -1219,25 +1230,92 @@ describe("RP-Initiated Logout HTTP integration", () => {
       post_logout_redirect_uri: postLogoutRedirectUri,
       state: "rp-state",
     });
-    // The provider verifies the hint against its own JWKS over HTTP; serve it from the handler.
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      const request = new Request(input, init);
-      return request.url.startsWith(LOGOUT_BASE_URL)
-        ? logoutAuth.handler(request)
-        : originalFetch(request);
-    }) as typeof fetch;
-    let response: Response;
-    try {
-      response = await browserAuth(`/oauth2/end-session?${query.toString()}`, {
-        cookie: accountCookie,
-      });
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
+    const response = await browserAuth(`/oauth2/end-session?${query.toString()}`, {
+      cookie: accountCookie,
+    });
     expect(response.status).toBe(302);
     expect(response.headers.get("location")).toBe(`${postLogoutRedirectUri}?state=rp-state`);
     expect(await hasSession(accountCookie)).toBe(false);
+  });
+
+  test("only offline_access grants refresh tokens, which outlive the Session", async () => {
+    const { client, accountCookie } = await setUp("logout-refresh", []);
+    const online = await issueTokens(client.client_id, accountCookie, "openid");
+    const offline = await issueTokens(client.client_id, accountCookie, "openid offline_access");
+    expect(online.refresh_token).toBeUndefined();
+    if (!offline.refresh_token) throw new Error("offline_access did not issue a refresh token");
+
+    const signOut = await logoutRequest("/sign-out", {
+      method: "POST",
+      headers: { cookie: accountCookie, "content-type": "application/json" },
+      body: "{}",
+    });
+    expect(signOut.status).toBe(200);
+
+    const refreshed = await requestTokens(client.client_id, {
+      grant_type: "refresh_token",
+      refresh_token: offline.refresh_token,
+    });
+    expect(refreshed.status).toBe(200);
+  });
+
+  test("never redeems authorization codes for a banned Account (ADR-0005)", async () => {
+    const { client, accountCookie } = await setUp("logout-banned", []);
+    await database.prepare("DELETE FROM rate_limit").run();
+    const signIn = await logoutRequest("/sign-in/email", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        email: "logout-banned-account@example.com",
+        password: "integration-password",
+      }),
+    });
+    // Includes the Session Cookie Cache, which outlives the ban by up to five minutes.
+    const cachedCookie = withSetCookies(accountCookie, signIn);
+    const issuedBeforeBan = await issueCode(client.client_id, accountCookie, "openid");
+    const adminCookie = await logoutSignInCookie("logout-banned-admin@example.com");
+    const accountId = await database
+      .prepare("SELECT id FROM user WHERE email = 'logout-banned-account@example.com'")
+      .first<string>("id");
+    const ban = await logoutRequest("/admin/ban-user", {
+      method: "POST",
+      headers: { cookie: adminCookie, "content-type": "application/json" },
+      body: JSON.stringify({ userId: accountId, banReason: "Abuse" }),
+    });
+    expect(ban.status).toBe(200);
+
+    expect((await redeemCode(client.client_id, issuedBeforeBan)).status).toBe(400);
+
+    const challenge = Buffer.from(
+      await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)),
+    ).toString("base64url");
+    const query = new URLSearchParams({
+      client_id: client.client_id,
+      redirect_uri: redirectUri,
+      response_type: "code",
+      scope: "openid",
+      state: "logout-state",
+      code_challenge: challenge,
+      code_challenge_method: "S256",
+    });
+    const authorization = await logoutRequest(`/oauth2/authorize?${query.toString()}`, {
+      headers: { cookie: cachedCookie, accept: "text/html" },
+    });
+    const issuedAfterBan = new URL(
+      authorization.headers.get("location") ?? "",
+      LOGOUT_BASE_URL,
+    ).searchParams.get("code");
+    if (issuedAfterBan) {
+      expect((await redeemCode(client.client_id, issuedAfterBan)).status).toBe(400);
+    }
+    expect(
+      await database
+        .prepare(
+          "SELECT (SELECT count(*) FROM oauth_access_token WHERE user_id = ?1) + (SELECT count(*) FROM oauth_refresh_token WHERE user_id = ?1) AS count",
+        )
+        .bind(accountId)
+        .first<number>("count"),
+    ).toBe(0);
   });
 
   test("confirms on the Easy Auth page when no hint is given, honoring URIs saved by client updates", async () => {
