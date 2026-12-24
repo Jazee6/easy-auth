@@ -17,6 +17,7 @@ export interface OAuthClientListItem {
   tokenEndpointAuthMethod: string | null;
   redirectUris: string[];
   postLogoutRedirectUris: string[];
+  signOutNotificationUrl: string | null;
   disabled: boolean | null;
   accessMode: ApplicationAccessMode;
   createdAt: Date | null;

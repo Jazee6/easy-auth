@@ -48,6 +48,7 @@ import {
   clientNameSchema,
   postLogoutRedirectUriListSchema,
   redirectUriListSchema,
+  signOutNotificationUrlSchema,
   translateOAuthManagementError,
   type ClientRegistrationInput,
 } from "@/lib/oauth-policy";
@@ -91,6 +92,7 @@ const oauthClientDialogSchema = v.pipe(
     authentication: v.picklist(["confidential", "public"]),
     redirectUris: redirectUriListSchema,
     postLogoutRedirectUris: postLogoutRedirectUriListSchema,
+    signOutNotificationUrl: signOutNotificationUrlSchema,
   }),
   v.check(
     (input) => !(input.applicationType === "native" && input.authentication === "confidential"),
@@ -112,6 +114,7 @@ export interface OAuthClientDialogClient {
   tokenEndpointAuthMethod: string | null;
   redirectUris: string[];
   postLogoutRedirectUris: string[];
+  signOutNotificationUrl: string | null;
   disabled?: boolean | null;
 }
 
@@ -151,6 +154,7 @@ function getDefaultValues(client?: OAuthClientDialogClient): OAuthClientDialogVa
       : selectedPreset.authentication,
     redirectUris: client?.redirectUris.length ? [...client.redirectUris] : [""],
     postLogoutRedirectUris: [...(client?.postLogoutRedirectUris ?? [])],
+    signOutNotificationUrl: client?.signOutNotificationUrl ?? "",
   };
 }
 
@@ -162,6 +166,7 @@ function toRegistrationInput(value: OAuthClientDialogValue): ClientRegistrationI
     authentication: preset.authentication,
     redirectUris: value.redirectUris,
     postLogoutRedirectUris: value.postLogoutRedirectUris,
+    signOutNotificationUrl: value.signOutNotificationUrl,
   };
 }
 
@@ -193,6 +198,7 @@ export function OAuthClientDialog({
               authentication: value.authentication,
               redirectUris: value.redirectUris,
               postLogoutRedirectUris: value.postLogoutRedirectUris,
+              signOutNotificationUrl: value.signOutNotificationUrl,
             },
           });
           toast.add(
@@ -390,6 +396,10 @@ export function OAuthClientDialog({
                           field.handleChange(nextPreset.value);
                           form.setFieldValue("applicationType", nextPreset.applicationType);
                           form.setFieldValue("authentication", nextPreset.authentication);
+                          // The field is hidden for Native applications, so it must not keep a value.
+                          if (nextPreset.applicationType === "native") {
+                            form.setFieldValue("signOutNotificationUrl", "");
+                          }
                         }}
                       >
                         {clientPresets.map((preset) => (
@@ -455,6 +465,43 @@ export function OAuthClientDialog({
                 placeholder: "https://app.example/",
                 keepOne: false,
               })}
+              <form.Subscribe selector={(state) => state.values.applicationType}>
+                {(applicationType) =>
+                  applicationType === "web" && (
+                    <form.Field name="signOutNotificationUrl">
+                      {(field) => {
+                        const id = `${isEdit ? "edit" : "client"}-sign-out-notification-url`;
+                        const isInvalid = field.state.meta.errors.length > 0;
+                        return (
+                          <Field data-invalid={isInvalid || undefined}>
+                            <FieldLabel htmlFor={id}>Sign-out notification URL</FieldLabel>
+                            <InputGroup>
+                              <InputGroupInput
+                                id={id}
+                                name={field.name}
+                                type="url"
+                                value={field.state.value}
+                                onBlur={field.handleBlur}
+                                onChange={(event) => {
+                                  setError(null);
+                                  field.handleChange(event.target.value);
+                                }}
+                                aria-invalid={isInvalid}
+                                placeholder="https://app.example/backchannel-logout"
+                              />
+                            </InputGroup>
+                            <FieldDescription>
+                              Optional. Easy Auth calls it when an account signs out or loses
+                              access, so the application can end its own session.
+                            </FieldDescription>
+                            <FieldError errors={field.state.meta.errors} />
+                          </Field>
+                        );
+                      }}
+                    </form.Field>
+                  )
+                }
+              </form.Subscribe>
             </FieldGroup>
             <ResponsiveDialogFooter className="mt-6">
               <ResponsiveDialogClose

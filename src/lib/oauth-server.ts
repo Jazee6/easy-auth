@@ -99,6 +99,14 @@ async function findOwnedClient(clientId: string, ownerUserId: string) {
   return client;
 }
 
+/** Runs in the background and never throws: the change itself is already saved. */
+async function notifyLostAccess(clientId: string, accountIds: string[]): Promise<void> {
+  if (accountIds.length === 0) return;
+  await auth.api.notifyLostApplicationAccess({
+    body: { targets: accountIds.map((accountId) => ({ clientId, accountId })) },
+  });
+}
+
 async function appendAudit(input: {
   actorUserId: string;
   ownerUserId: string;
@@ -128,6 +136,7 @@ export const listOAuthClients = createServerFn({ method: "GET" }).handler(async 
       tokenEndpointAuthMethod: oauthClient.tokenEndpointAuthMethod,
       redirectUris: oauthClient.redirectUris,
       postLogoutRedirectUris: oauthClient.postLogoutRedirectUris,
+      signOutNotificationUrl: oauthClient.backchannelLogoutUri,
       disabled: oauthClient.disabled,
       accessMode: oauthClient.accessMode,
       createdAt: oauthClient.createdAt,
@@ -228,6 +237,7 @@ export const updateOAuthClient = createServerFn({ method: "POST" })
       validateOAuthRedirectUris(redirectUris, existingApplicationType) ??
       validateOAuthPostLogoutRedirectUris(postLogoutRedirectUris, existingApplicationType);
     if (redirectError) throw new Error(redirectError);
+    const signOutNotificationUrl = data.signOutNotificationUrl || null;
     const existingRedirectUris = parseStoredStringArray(existing.redirectUris);
     const existingPostLogoutRedirectUris = parseStoredStringArray(existing.postLogoutRedirectUris);
     const changed = [
@@ -236,6 +246,7 @@ export const updateOAuthClient = createServerFn({ method: "POST" })
       JSON.stringify(existingPostLogoutRedirectUris) !== JSON.stringify(postLogoutRedirectUris)
         ? "postLogoutRedirectUris"
         : null,
+      existing.backchannelLogoutUri !== signOutNotificationUrl ? "signOutNotificationUrl" : null,
     ].filter((value): value is string => Boolean(value));
     if (changed.length === 0) return { updated: false };
 
@@ -246,6 +257,7 @@ export const updateOAuthClient = createServerFn({ method: "POST" })
       name: data.name.trim(),
       redirectUris,
       postLogoutRedirectUris,
+      signOutNotificationUrl,
       audit: {
         id: crypto.randomUUID(),
         actorUserId: session.user.id,
@@ -363,7 +375,7 @@ export const setApplicationAccessMode = createServerFn({ method: "POST" })
     const { session } = await requireAdministrator();
     const existing = await findOwnedClient(data.clientId, session.user.id);
     if (existing.accessMode === data.accessMode) return { updated: false };
-    await setApplicationAccessModeAtomically(db.$client, {
+    const lostAccess = await setApplicationAccessModeAtomically(db.$client, {
       clientId: data.clientId,
       ownerUserId: session.user.id,
       accessMode: data.accessMode,
@@ -376,6 +388,7 @@ export const setApplicationAccessMode = createServerFn({ method: "POST" })
         createdAt: Date.now(),
       },
     });
+    await notifyLostAccess(data.clientId, lostAccess);
     return { updated: true };
   });
 
@@ -418,7 +431,7 @@ export const removeApplicationAccess = createServerFn({ method: "POST" })
     const { session } = await requireAdministrator();
     const existing = await findOwnedClient(data.clientId, session.user.id);
     if (!(await isOnAccessList(data.clientId, data.accountId))) return { updated: false };
-    await removeApplicationAccessAtomically(db.$client, {
+    const lostAccess = await removeApplicationAccessAtomically(db.$client, {
       clientId: data.clientId,
       ownerUserId: session.user.id,
       accountId: data.accountId,
@@ -431,6 +444,7 @@ export const removeApplicationAccess = createServerFn({ method: "POST" })
         createdAt: Date.now(),
       },
     });
+    await notifyLostAccess(data.clientId, lostAccess);
     return { updated: true };
   });
 
@@ -496,5 +510,6 @@ export const revokeApplicationAuthorization = createServerFn({ method: "POST" })
       accountId: session.user.id,
       clientId: data.clientId,
     });
+    await notifyLostAccess(data.clientId, [session.user.id]);
     return { revoked: true };
   });

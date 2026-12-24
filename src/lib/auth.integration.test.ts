@@ -439,6 +439,7 @@ describe("OAuth HTTP integration", () => {
       name: "New name",
       redirectUris: ["https://new.example/callback"],
       postLogoutRedirectUris: ["https://new.example/"],
+      signOutNotificationUrl: "",
       audit: {
         id: "audit-lifecycle-update",
         actorUserId: "owner-lifecycle",
@@ -834,6 +835,7 @@ describe("OAuth HTTP integration", () => {
           authentication: "confidential",
           redirectUris: ["https://rotate.example/callback"],
           postLogoutRedirectUris: [],
+          signOutNotificationUrl: "",
         }),
         grant_types: ["authorization_code", "refresh_token"],
         response_types: ["code"],
@@ -1145,6 +1147,7 @@ describe("RP-Initiated Logout HTTP integration", () => {
       authentication: "public",
       redirectUris: [redirectUri],
       postLogoutRedirectUris,
+      signOutNotificationUrl: "",
     });
     const client = await logoutAuth.api.adminCreateOAuthClient({
       headers: new Headers({ cookie: adminCookie }),
@@ -1329,6 +1332,7 @@ describe("RP-Initiated Logout HTTP integration", () => {
       name: "logout-confirm client",
       redirectUris: [redirectUri],
       postLogoutRedirectUris: [postLogoutRedirectUri],
+      signOutNotificationUrl: "",
       audit: {
         id: crypto.randomUUID(),
         actorUserId: "logout-confirm",

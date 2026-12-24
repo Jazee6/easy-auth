@@ -73,8 +73,7 @@ export async function deliverAuthEmail(
 export function scheduleBackgroundTask(
   task: Promise<unknown>,
   waitUntil: (task: Promise<unknown>) => void,
-  onError: (error: unknown) => void = (error) =>
-    console.error("Background email delivery failed", error),
+  onError: (error: unknown) => void = (error) => console.error("Background task failed", error),
 ): void {
   waitUntil(task.catch(onError));
 }

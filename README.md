@@ -18,6 +18,7 @@ Live Demo: <https://account.vuiki.com>
 - OAuth 2.1 / OpenID Connect Authorization Code flow, PKCE, refresh tokens, and authorization revocation
 - Public and Confidential OAuth Clients with Web and Native Redirect URI management
 - Per-application access lists that limit who can sign in to an application
+- Unified sign-out: applications are told when an Account signs out or loses access
 - Administrator interfaces for Accounts, OAuth Clients, Management activity, and Security activity
 - Cloudflare Turnstile, D1-backed rate limiting, and a deployment model designed for Cloudflare Free Tier
 
@@ -90,6 +91,23 @@ Register these callback URLs with the external identity providers you offer:
 - Google: `<BETTER_AUTH_URL>/api/auth/callback/google`
 
 Before turning a provider off, make sure nobody relies on it alone: an Account whose only Sign-in Method is that provider can no longer sign in until it sets a password through password reset.
+
+## Sign-out notifications
+
+A Web application can end its own login when the Account signs out of Easy Auth. Set its **Sign-out notification URL** under **Admin → Clients**; it must be a public HTTPS address. Easy Auth follows [OpenID Connect Back-Channel Logout 1.0](https://openid.net/specs/openid-connect-backchannel-1_0.html) and sends a `POST` with a form field named `logout_token` when:
+
+- a Session in which the Account used the application ends: sign-out, Session revocation, ban, password reset, or a Two-Factor Authentication change;
+- the Account loses access to the application: it revokes the authorization, or the access list no longer includes it.
+
+The application must:
+
+1. Verify the JWT signature with `<BETTER_AUTH_URL>/api/auth/jwks`.
+2. Check that `iss` is `<BETTER_AUTH_URL>/api/auth`, `aud` is its client ID, `iat` is recent, and `exp` has not passed.
+3. Check that `events` contains `http://schemas.openid.net/event/backchannel-logout`, that there is no `nonce`, and that it has not seen this `jti` before.
+4. End the local login whose ID token had the same `sid`. Without a `sid`, end every local login of `sub`.
+5. Answer `200` or `204` within 5 seconds.
+
+Each notification is sent once; failures appear only in the Worker logs, so keep a limited lifetime on local logins. Sessions that simply expire send nothing. Workers Free allows 50 outgoing requests per invocation, so restricting an application notifies at most 40 Accounts at a time.
 
 ## Develop
 

@@ -1,3 +1,4 @@
+import { isPublicRoutableHost } from "@better-auth/core/utils/host";
 import * as v from "valibot";
 
 import { getErrorMatchText } from "./error-text";
@@ -46,6 +47,48 @@ export const redirectUriListSchema = v.pipe(
 /** Post-logout redirect URIs are optional and follow the same rules as redirect URIs. */
 export const postLogoutRedirectUriListSchema = v.array(redirectUriItemSchema);
 
+const signOutNotificationUrlErrors = {
+  absolute: "Sign-out notification URL must be an absolute URL.",
+  https: "Sign-out notification URL must use HTTPS.",
+  credentials: "Sign-out notification URL cannot contain credentials.",
+  fragment: "Sign-out notification URL cannot contain a fragment.",
+  host: "Sign-out notification URL must use a public host.",
+  native: "Native applications cannot receive sign-out notifications.",
+} as const;
+
+/** Mirrors the provider's own registration checks, which client updates do not go through. */
+export function validateSignOutNotificationUrl(value: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return signOutNotificationUrlErrors.absolute;
+  }
+  if (url.protocol !== "https:") return signOutNotificationUrlErrors.https;
+  if (url.username || url.password) return signOutNotificationUrlErrors.credentials;
+  if (value.includes("#")) return signOutNotificationUrlErrors.fragment;
+  if (!isPublicRoutableHost(url.hostname)) return signOutNotificationUrlErrors.host;
+  return null;
+}
+
+/** Optional: an empty value means the application gets no sign-out notifications. */
+export const signOutNotificationUrlSchema = v.pipe(
+  v.string(),
+  v.trim(),
+  v.rawCheck(({ dataset, addIssue }) => {
+    if (!dataset.typed || !dataset.value) return;
+    const message = validateSignOutNotificationUrl(dataset.value);
+    if (message) addIssue({ message });
+  }),
+);
+
+function canReceiveSignOutNotifications(input: {
+  applicationType: "web" | "native";
+  signOutNotificationUrl: string;
+}): boolean {
+  return input.applicationType === "web" || !input.signOutNotificationUrl;
+}
+
 export const clientRegistrationSchema = v.pipe(
   v.object({
     name: clientNameSchema,
@@ -53,21 +96,27 @@ export const clientRegistrationSchema = v.pipe(
     authentication: authenticationSchema,
     redirectUris: redirectUriListSchema,
     postLogoutRedirectUris: postLogoutRedirectUriListSchema,
+    signOutNotificationUrl: signOutNotificationUrlSchema,
   }),
   v.check(
     (input) => !(input.applicationType === "native" && input.authentication === "confidential"),
     "Native applications must be public clients",
   ),
+  v.check((input) => canReceiveSignOutNotifications(input), signOutNotificationUrlErrors.native),
 );
 
-export const clientUpdateSchema = v.object({
-  clientId: v.pipe(v.string(), v.trim(), v.nonEmpty("Client ID is required")),
-  name: clientNameSchema,
-  applicationType: applicationTypeSchema,
-  authentication: authenticationSchema,
-  redirectUris: redirectUriListSchema,
-  postLogoutRedirectUris: postLogoutRedirectUriListSchema,
-});
+export const clientUpdateSchema = v.pipe(
+  v.object({
+    clientId: v.pipe(v.string(), v.trim(), v.nonEmpty("Client ID is required")),
+    name: clientNameSchema,
+    applicationType: applicationTypeSchema,
+    authentication: authenticationSchema,
+    redirectUris: redirectUriListSchema,
+    postLogoutRedirectUris: postLogoutRedirectUriListSchema,
+    signOutNotificationUrl: signOutNotificationUrlSchema,
+  }),
+  v.check((input) => canReceiveSignOutNotifications(input), signOutNotificationUrlErrors.native),
+);
 
 export type ClientRegistrationInput = v.InferOutput<typeof clientRegistrationSchema>;
 export type ClientUpdateInput = v.InferOutput<typeof clientUpdateSchema>;
@@ -223,6 +272,10 @@ const nativeRedirectError = /native (?:clients|https redirects|http redirects|pr
 
 export function translateOAuthManagementError(error: unknown): string {
   const text = getErrorMatchText(error);
+  const notificationError = Object.values(signOutNotificationUrlErrors).find((message) =>
+    text.includes(message.toLowerCase()),
+  );
+  if (notificationError) return notificationError;
   if (text.includes(POST_LOGOUT_ERROR_PREFIX.toLowerCase()) || text.includes("post_logout")) {
     if (text.includes("web clients require https")) {
       return "Web clients require HTTPS post-logout redirect URIs on non-loopback hosts.";
@@ -287,6 +340,9 @@ export function oauthClientCreatePayload(input: ClientRegistrationInput) {
     // Better Auth rejects an empty list, so omit it when no URI is registered.
     ...(postLogoutRedirectUris.length > 0
       ? { post_logout_redirect_uris: postLogoutRedirectUris }
+      : {}),
+    ...(input.signOutNotificationUrl
+      ? { backchannel_logout_uri: input.signOutNotificationUrl }
       : {}),
     token_endpoint_auth_method:
       input.authentication === "confidential" ? "client_secret_basic" : "none",

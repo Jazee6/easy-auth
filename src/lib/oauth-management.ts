@@ -49,12 +49,13 @@ export async function updateOAuthClientAtomically(
     name: string;
     redirectUris: string[];
     postLogoutRedirectUris: string[];
+    signOutNotificationUrl: string | null;
   },
 ): Promise<void> {
   await database.batch([
     database
       .prepare(
-        "UPDATE oauth_client SET name = ?, redirect_uris = ?, post_logout_redirect_uris = ?, updated_at = ? WHERE client_id = ? AND user_id = ?",
+        "UPDATE oauth_client SET name = ?, redirect_uris = ?, post_logout_redirect_uris = ?, backchannel_logout_uri = ?, updated_at = ? WHERE client_id = ? AND user_id = ?",
       )
       .bind(
         mutation.name,
@@ -62,6 +63,7 @@ export async function updateOAuthClientAtomically(
         mutation.postLogoutRedirectUris.length > 0
           ? JSON.stringify(mutation.postLogoutRedirectUris)
           : null,
+        mutation.signOutNotificationUrl,
         mutation.audit.createdAt,
         mutation.clientId,
         mutation.ownerUserId,
@@ -104,19 +106,49 @@ function deleteTokensWithoutAccess(database: D1Database, clientId: string): D1Pr
   ].map((statement) => database.prepare(statement).bind(clientId));
 }
 
+/**
+ * Selects the Accounts that authorized the client and that its current access rules leave
+ * out. Accounts still holding tokens come first: they are the likeliest to be signed in.
+ */
+function selectAccountsWithoutAccess(
+  database: D1Database,
+  clientId: string,
+  accountId: string | null = null,
+): D1PreparedStatement {
+  const holdsToken = (table: string) =>
+    `EXISTS (SELECT 1 FROM ${table} WHERE client_id = ?1 AND user_id = oauth_consent.user_id)`;
+  return database
+    .prepare(
+      `SELECT user_id FROM oauth_consent
+       WHERE client_id = ?1 AND (?2 IS NULL OR user_id = ?2)
+         AND user_id NOT IN (SELECT user_id FROM oauth_client_access WHERE client_id = ?1)
+         AND EXISTS (SELECT 1 FROM oauth_client WHERE client_id = ?1 AND access_mode = 'restricted')
+       GROUP BY user_id
+       ORDER BY (${holdsToken("oauth_access_token")} OR ${holdsToken("oauth_refresh_token")}) DESC`,
+    )
+    .bind(clientId, accountId);
+}
+
+function toAccountIds(result: D1Result): string[] {
+  return (result.results as { user_id: string }[]).map((row) => row.user_id);
+}
+
+/** Returns the Accounts that authorized the client and just lost access to it. */
 export async function setApplicationAccessModeAtomically(
   database: D1Database,
   mutation: OwnedOAuthClientMutation & { accessMode: ApplicationAccessMode },
-): Promise<void> {
-  await database.batch([
+): Promise<string[]> {
+  const [, withoutAccess] = await database.batch([
     database
       .prepare(
         "UPDATE oauth_client SET access_mode = ?, updated_at = ? WHERE client_id = ? AND user_id = ?",
       )
       .bind(mutation.accessMode, mutation.audit.createdAt, mutation.clientId, mutation.ownerUserId),
+    selectAccountsWithoutAccess(database, mutation.clientId),
     ...deleteTokensWithoutAccess(database, mutation.clientId),
     auditStatement(database, mutation),
   ]);
+  return toAccountIds(withoutAccess);
 }
 
 export async function addApplicationAccessAtomically(
@@ -133,17 +165,20 @@ export async function addApplicationAccessAtomically(
   ]);
 }
 
+/** Returns the Account if it authorized the client and just lost access to it. */
 export async function removeApplicationAccessAtomically(
   database: D1Database,
   mutation: OwnedOAuthClientMutation & { accountId: string },
-): Promise<void> {
-  await database.batch([
+): Promise<string[]> {
+  const [, withoutAccess] = await database.batch([
     database
       .prepare("DELETE FROM oauth_client_access WHERE client_id = ? AND user_id = ?")
       .bind(mutation.clientId, mutation.accountId),
+    selectAccountsWithoutAccess(database, mutation.clientId, mutation.accountId),
     ...deleteTokensWithoutAccess(database, mutation.clientId),
     auditStatement(database, mutation),
   ]);
+  return toAccountIds(withoutAccess);
 }
 
 export const OAUTH_CLIENT_SECRET_PREFIX = "ea_cs_";

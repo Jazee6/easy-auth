@@ -122,4 +122,57 @@ describe("Expired auth data purge", () => {
     expect(await ids("verification")).toEqual(["verification-live"]);
     expect(await ids("rate_limit")).toEqual(["rate-limit-recent"]);
   });
+
+  test("keeps the newest access token of each client in a live Session", async () => {
+    const now = Date.UTC(2031, 0, 1);
+    const expired = now - REFRESH_TOKEN_ROW_RETENTION_MS - 1;
+    await database.batch([
+      database.prepare("DELETE FROM oauth_access_token"),
+      database.prepare("DELETE FROM oauth_refresh_token"),
+      database.prepare("DELETE FROM session"),
+      database.prepare(
+        "INSERT INTO oauth_client (id, client_id, redirect_uris, user_id) VALUES ('c2', 'c2', '[]', 'u1')",
+      ),
+      ...[
+        ["live", now + 60_000],
+        ["ended", now - 1],
+      ].map(([id, expiresAt]) =>
+        database
+          .prepare(
+            "INSERT INTO session (id, expires_at, token, created_at, updated_at, user_id) VALUES (?1, ?2, ?1, ?3, ?3, 'u1')",
+          )
+          .bind(id, expiresAt, now),
+      ),
+      ...["refresh-kept", "refresh-old"].map((id) =>
+        database
+          .prepare(
+            "INSERT INTO oauth_refresh_token (id, token, client_id, session_id, user_id, expires_at, created_at, scopes) VALUES (?1, ?1, 'c1', 'live', 'u1', ?2, ?2, '[]')",
+          )
+          .bind(id, expired),
+      ),
+      ...(
+        [
+          ["c1-old", "c1", "live", "refresh-old", expired - 1],
+          ["c1-newest", "c1", "live", "refresh-kept", expired],
+          ["c2-only", "c2", "live", null, expired],
+          ["c2-ended", "c2", "ended", null, expired],
+        ] as const
+      ).map(([id, clientId, sessionId, refreshId, createdAt]) =>
+        database
+          .prepare(
+            "INSERT INTO oauth_access_token (id, token, client_id, session_id, user_id, refresh_id, expires_at, created_at, scopes) VALUES (?1, ?1, ?2, ?3, 'u1', ?4, ?5, ?6, '[]')",
+          )
+          .bind(id, clientId, sessionId, refreshId, expired, createdAt),
+      ),
+    ]);
+
+    await purgeExpiredAuthData(database, now);
+    expect(await ids("oauth_access_token")).toEqual(["c1-newest", "c2-only"]);
+    expect(await ids("oauth_refresh_token")).toEqual(["refresh-kept"]);
+
+    await database.prepare("DELETE FROM session").run();
+    await purgeExpiredAuthData(database, now);
+    expect(await ids("oauth_access_token")).toEqual([]);
+    expect(await ids("oauth_refresh_token")).toEqual([]);
+  });
 });

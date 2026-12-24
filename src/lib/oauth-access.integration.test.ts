@@ -135,6 +135,7 @@ async function createClient(
     authentication,
     redirectUris: [REDIRECT_URI],
     postLogoutRedirectUris: [],
+    signOutNotificationUrl: "",
   });
   const created = await auth.api.adminCreateOAuthClient({
     headers: new Headers({ cookie: ownerCookie }),
@@ -163,7 +164,7 @@ function mutation(clientId: string, action: "set-access-mode" | "add-access" | "
   };
 }
 
-function setMode(clientId: string, accessMode: ApplicationAccessMode): Promise<void> {
+function setMode(clientId: string, accessMode: ApplicationAccessMode): Promise<string[]> {
   return setApplicationAccessModeAtomically(database, {
     ...mutation(clientId, "set-access-mode"),
     accessMode,
@@ -177,7 +178,7 @@ function addAccess(clientId: string, accountId: string): Promise<void> {
   });
 }
 
-function removeAccess(clientId: string, accountId: string): Promise<void> {
+function removeAccess(clientId: string, accountId: string): Promise<string[]> {
   return removeApplicationAccessAtomically(database, {
     ...mutation(clientId, "remove-access"),
     accountId,

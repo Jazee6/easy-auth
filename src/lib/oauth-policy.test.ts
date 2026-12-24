@@ -17,6 +17,7 @@ import {
   translateOAuthManagementError,
   validateOAuthPostLogoutRedirectUris,
   validateOAuthRedirectUris,
+  validateSignOutNotificationUrl,
 } from "./oauth-policy";
 import * as v from "valibot";
 
@@ -40,6 +41,7 @@ describe("OAuth management policy", () => {
           ...input,
           redirectUris: ["https://client.example/callback"],
           postLogoutRedirectUris: [],
+          signOutNotificationUrl: "",
         }).success,
       ).toBe(true);
     }
@@ -53,6 +55,7 @@ describe("OAuth management policy", () => {
         authentication: "confidential",
         redirectUris: ["com.example.app:/callback"],
         postLogoutRedirectUris: [],
+        signOutNotificationUrl: "",
       }).success,
     ).toBe(false);
   });
@@ -65,6 +68,7 @@ describe("OAuth management policy", () => {
         authentication: "confidential",
         redirectUris: ["app.example/callback"],
         postLogoutRedirectUris: [],
+        signOutNotificationUrl: "",
       }).success,
     ).toBe(false);
   });
@@ -81,6 +85,7 @@ describe("OAuth management policy", () => {
           "https://client.example/callback",
         ],
         postLogoutRedirectUris: [" https://client.example/ ", "https://client.example/"],
+        signOutNotificationUrl: "",
       }),
     ).toEqual({
       client_name: "Example App",
@@ -107,9 +112,73 @@ describe("OAuth management policy", () => {
       authentication: "public",
       redirectUris: ["https://client.example/callback"],
       postLogoutRedirectUris: [" "],
+      signOutNotificationUrl: "",
     });
     expect("post_logout_redirect_uris" in payload).toBe(false);
     expect(payload.enable_end_session).toBe(true);
+  });
+
+  test("explains why a sign-out notification URL is refused", () => {
+    expect(validateSignOutNotificationUrl("https://app.example/logout?tenant=1")).toBeNull();
+    for (const [url, reason] of [
+      ["app.example/logout", "must be an absolute URL"],
+      ["http://app.example/logout", "must use HTTPS"],
+      ["https://user:secret@app.example/logout", "cannot contain credentials"],
+      ["https://app.example/logout#", "cannot contain a fragment"],
+      ["https://localhost/logout", "must use a public host"],
+      ["https://192.168.1.10/logout", "must use a public host"],
+      ["https://169.254.169.254/logout", "must use a public host"],
+      ["https://[::1]/logout", "must use a public host"],
+      ["https://[::ffff:10.0.0.1]/logout", "must use a public host"],
+    ]) {
+      const error = validateSignOutNotificationUrl(url);
+      expect({ url, explained: error?.includes(reason) }).toEqual({ url, explained: true });
+      expect(translateOAuthManagementError(new Error(error ?? ""))).toBe(error ?? "");
+    }
+  });
+
+  test("accepts sign-out notifications only for Web applications", () => {
+    const input = {
+      clientId: "client",
+      name: "App",
+      authentication: "public",
+      redirectUris: ["https://app.example/callback"],
+      postLogoutRedirectUris: [],
+      signOutNotificationUrl: " https://app.example/logout ",
+    } as const;
+    for (const schema of [clientRegistrationSchema, clientUpdateSchema]) {
+      expect(v.safeParse(schema, { ...input, applicationType: "native" }).success).toBe(false);
+      const web = v.parse(schema, { ...input, applicationType: "web" });
+      expect(web.signOutNotificationUrl).toBe("https://app.example/logout");
+      expect(
+        v.safeParse(schema, {
+          ...input,
+          applicationType: "native",
+          signOutNotificationUrl: "",
+        }).success,
+      ).toBe(true);
+    }
+  });
+
+  test("registers a sign-out notification URL only when there is one", () => {
+    const input = {
+      name: "App",
+      applicationType: "web",
+      authentication: "public",
+      redirectUris: ["https://app.example/callback"],
+      postLogoutRedirectUris: [],
+    } as const;
+    const register = (signOutNotificationUrl: string) =>
+      oauthClientCreatePayload({
+        ...input,
+        redirectUris: [...input.redirectUris],
+        postLogoutRedirectUris: [],
+        signOutNotificationUrl,
+      });
+    expect(register("https://app.example/logout").backchannel_logout_uri).toBe(
+      "https://app.example/logout",
+    );
+    expect("backchannel_logout_uri" in register("")).toBe(false);
   });
 
   test("validates optional post-logout redirect URIs with the redirect URI rules", () => {
@@ -261,6 +330,7 @@ describe("OAuth management policy", () => {
         authentication: "public",
         redirectUris: [nativeRedirect],
         postLogoutRedirectUris: [],
+        signOutNotificationUrl: "",
       }).success,
     ).toBe(true);
     expect(
@@ -271,6 +341,7 @@ describe("OAuth management policy", () => {
         authentication: "public",
         redirectUris: [nativeRedirect],
         postLogoutRedirectUris: [],
+        signOutNotificationUrl: "",
       }).success,
     ).toBe(true);
     expect(validateOAuthRedirectUris([nativeRedirect], "native")).toBeNull();

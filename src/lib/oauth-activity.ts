@@ -65,6 +65,7 @@ function formatChangedFields(summary: string): string {
     if (field === "name") return ["application name"];
     if (field === "redirectUris") return ["redirect URIs"];
     if (field === "postLogoutRedirectUris") return ["post-logout redirect URIs"];
+    if (field === "signOutNotificationUrl") return ["sign-out notification URL"];
     return [];
   });
 

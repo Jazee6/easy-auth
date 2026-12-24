@@ -129,16 +129,25 @@ async function responseWithCleanupWarning(ctx: {
   return ctx.json({ status: true, securityCleanupRequired: true });
 }
 
+/** Below the adapter's 100-row reads and D1's 100 bound parameters. */
+const SESSION_DELETE_BATCH_SIZE = 50;
+
+/** Deletes through Better Auth so its hooks revoke tokens and notify applications. */
 async function cleanupOtherSessions(
   database: D1Database,
+  internalAdapter: { deleteSessions(tokens: string[]): Promise<void> },
   accountId: string,
   currentSessionId: string,
 ): Promise<boolean> {
   try {
-    await database
-      .prepare("DELETE FROM session WHERE user_id = ? AND id <> ?")
+    const { results } = await database
+      .prepare("SELECT token FROM session WHERE user_id = ? AND id <> ?")
       .bind(accountId, currentSessionId)
-      .run();
+      .all<{ token: string }>();
+    const tokens = results.map((row) => row.token);
+    for (let start = 0; start < tokens.length; start += SESSION_DELETE_BATCH_SIZE) {
+      await internalAdapter.deleteSessions(tokens.slice(start, start + SESSION_DELETE_BATCH_SIZE));
+    }
     const residue = await database
       .prepare("SELECT count(*) AS count FROM session WHERE user_id = ? AND id <> ?")
       .bind(accountId, currentSessionId)
@@ -241,6 +250,7 @@ export function createTwoFactorManagementPlugin(
                 (await cleanupTrustedDevices(database, operation.accountId));
               const otherSessionsCleared = await cleanupOtherSessions(
                 database,
+                ctx.context.internalAdapter,
                 operation.accountId,
                 current.session.id,
               );

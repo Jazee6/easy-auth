@@ -47,6 +47,12 @@ describe("OAuth client activity formatter", () => {
     expect(changed.title).toBe("Configuration updated");
     expect(changed.summary).toBe("Changed application name and redirect URIs.");
     expect(
+      formatOAuthClientActivityEvent({
+        action: "update",
+        summary: '{"changed":["signOutNotificationUrl"]}',
+      }).summary,
+    ).toBe("Changed sign-out notification URL.");
+    expect(
       formatOAuthClientActivityEvent({ action: "update", summary: '{"changed":["unknown"]}' })
         .summary,
     ).toBe("Updated the client configuration.");

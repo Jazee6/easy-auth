@@ -18,6 +18,7 @@ Easy Auth 是面向 Cloudflare 的自托管统一身份入口与 OAuth 2.1 / Ope
 - OAuth 2.1 / OpenID Connect 授权码流程、PKCE、刷新令牌和授权撤销
 - 公共与机密 OAuth 客户端、Web 与 Native Redirect URI 管理
 - 按应用设置访问名单，限定哪些账户可以登录
+- 统一退出：账户退出或失去访问权限时通知应用
 - 面向管理员的账户、客户端、管理活动和安全活动界面
 - Cloudflare Turnstile、D1 限流与面向 Cloudflare Free Tier 的部署方式
 
@@ -90,6 +91,23 @@ bun run deploy --secrets-file .production.vars
 - Google：`<BETTER_AUTH_URL>/api/auth/callback/google`
 
 停用某个提供方之前，请确认没有账户只依赖它：以它为唯一登录方式的账户将无法登录，直到通过密码重置设置密码。
+
+## 退出通知
+
+账户退出 Easy Auth 时，Web 应用可以同时结束自己的登录状态。在 **Admin → Clients** 中为应用填写 **Sign-out notification URL**，必须是公网 HTTPS 地址。Easy Auth 遵循 [OpenID Connect Back-Channel Logout 1.0](https://openid.net/specs/openid-connect-backchannel-1_0.html)，在下列情况发送 `POST` 请求，表单字段名为 `logout_token`：
+
+- 账户使用过该应用的会话结束：退出、终止会话、封禁、密码重置、启停双重验证；
+- 账户失去该应用的访问权限：撤销应用授权，或不再属于访问名单。
+
+应用需要：
+
+1. 用 `<BETTER_AUTH_URL>/api/auth/jwks` 验证 JWT 签名。
+2. 确认 `iss` 为 `<BETTER_AUTH_URL>/api/auth`，`aud` 为自己的 Client ID，`iat` 是近期时间，且未超过 `exp`。
+3. 确认 `events` 包含 `http://schemas.openid.net/event/backchannel-logout`，没有 `nonce`，并且没有处理过这个 `jti`。
+4. 结束 ID Token 中 `sid` 相同的本地登录；没有 `sid` 时，结束 `sub` 对应账户的全部本地登录。
+5. 在 5 秒内返回 `200` 或 `204`。
+
+每条通知只发送一次，失败只记录在 Worker 日志中，因此应用自己的登录状态仍应设有效期。会话自然过期不发送通知。Workers Free 每次调用最多发出 50 个外部请求，所以限定应用的访问范围时，一次最多通知 40 个账户。
 
 ## 本地开发
 

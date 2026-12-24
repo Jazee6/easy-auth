@@ -53,6 +53,7 @@ import { getAuthHandlerPath, getConstrainedAuthSurfaceError } from "./two-factor
 import { derivePasskeyRpConfig } from "./passkey-policy";
 import { createPasskeyManagementPlugin } from "./passkey-management-plugin";
 import { createSetupPlugin, SETUP_ADMINISTRATOR_PATH } from "./setup-plugin";
+import { createSignOutNotificationPlugin } from "./sign-out-notification-plugin";
 
 export interface EasyAuthFactoryOptions {
   environment: AuthEnvironment;
@@ -347,6 +348,7 @@ export function createEasyAuth({
         getEnabledExternalIdentityProviders(environment),
       ),
       createSetupPlugin(environment.DB, environment.SETUP_TOKEN),
+      createSignOutNotificationPlugin(environment.DB),
       emailOTP({
         sendVerificationOnSignUp: true,
         storeOTP: "hashed",
