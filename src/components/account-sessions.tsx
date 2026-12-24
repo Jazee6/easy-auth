@@ -1,29 +1,12 @@
-import { useState } from "react";
-import { CircleAlertIcon } from "lucide-react";
 import { useRouter } from "@tanstack/react-router";
 
+import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
 import { LocalDateTime } from "@/components/local-date-time";
 import { DataTable, type DataTableColumnDef } from "@/components/data-table";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { revokeAccountSession, revokeAllAccountSessions } from "@/lib/admin-server";
 import type { SafeAccountSession } from "@/lib/admin-sessions";
-
-function actionError(): string {
-  return "Unable to revoke the selected Session. Refresh the Account and try again.";
-}
 
 function RevokeSessionAction({
   accountId,
@@ -35,77 +18,39 @@ function RevokeSessionAction({
   session: SafeAccountSession;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function confirm() {
-    setPending(true);
-    setError(null);
-    try {
-      await revokeAccountSession({ data: { accountId, sessionId: session.sessionId } });
-      toast.add({
-        title: "Session revoked",
-        description: `${session.browser} on ${session.operatingSystem} can no longer authenticate.`,
-        type: "success",
-      });
-      setOpen(false);
-      await router.invalidate();
-    } catch {
-      setError(actionError());
-    } finally {
-      setPending(false);
-    }
-  }
-
   return (
-    <AlertDialog
-      open={open}
-      onOpenChange={setOpen}
-      onOpenChangeComplete={(nextOpen) => {
-        if (nextOpen) return;
-        setError(null);
-        setPending(false);
+    <ConfirmActionDialog
+      trigger={
+        <Button variant="outline" size="sm">
+          Revoke
+        </Button>
+      }
+      title="Revoke Session"
+      description={`End this ${accountName} Session immediately?`}
+      confirmLabel="Revoke Session"
+      getErrorMessage={() =>
+        "Unable to revoke the selected Session. Refresh the Account and try again."
+      }
+      onConfirm={async () => {
+        await revokeAccountSession({ data: { accountId, sessionId: session.sessionId } });
+        toast.add({
+          title: "Session revoked",
+          description: `${session.browser} on ${session.operatingSystem} can no longer authenticate.`,
+          type: "success",
+        });
+        void router.invalidate();
       }}
     >
-      <AlertDialogTrigger render={<Button variant="outline" size="sm" />}>
-        Revoke
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Revoke Session</AlertDialogTitle>
-          <AlertDialogDescription>
-            End this {accountName} Session immediately?
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <div className="flex flex-col gap-2 text-sm">
-          {error && (
-            <Alert variant="destructive">
-              <CircleAlertIcon />
-              <AlertTitle>{error}</AlertTitle>
-            </Alert>
-          )}
-          <p>
-            {session.browser} · {session.operatingSystem} · {session.deviceType}
-          </p>
-          <p className="text-muted-foreground">
-            IP address {session.ipAddress}. This action may sign the Account out immediately on that
-            device.
-          </p>
-        </div>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            loading={pending}
-            disabled={pending}
-            onClick={() => void confirm()}
-          >
-            Revoke Session
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      <div className="flex flex-col gap-2 text-sm">
+        <p>
+          {session.browser} · {session.operatingSystem} · {session.deviceType}
+        </p>
+        <p className="text-muted-foreground">
+          IP address {session.ipAddress}. This action may sign the Account out immediately on that
+          device.
+        </p>
+      </div>
+    </ConfirmActionDialog>
   );
 }
 
@@ -117,71 +62,31 @@ function RevokeAllSessionsAction({
   accountName: string;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function confirm() {
-    setPending(true);
-    setError(null);
-    try {
-      await revokeAllAccountSessions({ data: { accountId } });
-      toast.add({
-        title: "All Sessions revoked",
-        description: `${accountName} has been signed out on every active device.`,
-        type: "success",
-      });
-      setOpen(false);
-      await router.invalidate();
-    } catch {
-      setError("Unable to revoke all Sessions. Refresh the Account and try again.");
-    } finally {
-      setPending(false);
-    }
-  }
-
   return (
-    <AlertDialog
-      open={open}
-      onOpenChange={setOpen}
-      onOpenChangeComplete={(nextOpen) => {
-        if (nextOpen) return;
-        setError(null);
-        setPending(false);
+    <ConfirmActionDialog
+      trigger={
+        <Button variant="destructive" size="sm">
+          Revoke all Sessions
+        </Button>
+      }
+      title="Revoke all Sessions"
+      description={`Sign ${accountName} out on every active device immediately?`}
+      confirmLabel="Revoke all Sessions"
+      getErrorMessage={() => "Unable to revoke all Sessions. Refresh the Account and try again."}
+      onConfirm={async () => {
+        await revokeAllAccountSessions({ data: { accountId } });
+        toast.add({
+          title: "All Sessions revoked",
+          description: `${accountName} has been signed out on every active device.`,
+          type: "success",
+        });
+        void router.invalidate();
       }}
     >
-      <AlertDialogTrigger render={<Button variant="destructive" size="sm" />}>
-        Revoke all Sessions
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Revoke all Sessions</AlertDialogTitle>
-          <AlertDialogDescription>
-            Sign {accountName} out on every active device immediately?
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {error && (
-          <Alert variant="destructive">
-            <CircleAlertIcon />
-            <AlertTitle>{error}</AlertTitle>
-          </Alert>
-        )}
-        <p className="text-sm text-muted-foreground">
-          This affects every active Session for this Standard Account and cannot be undone.
-        </p>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            loading={pending}
-            disabled={pending}
-            onClick={() => void confirm()}
-          >
-            Revoke all Sessions
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      <p className="text-sm text-muted-foreground">
+        This affects every active Session for this Standard Account and cannot be undone.
+      </p>
+    </ConfirmActionDialog>
   );
 }
 

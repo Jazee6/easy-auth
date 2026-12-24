@@ -1,30 +1,23 @@
 import * as React from "react";
-import { useNavigate, useRouter } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 
+import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
 import { LocalDateTime } from "@/components/local-date-time";
 import { DataTable, type DataTableColumnDef } from "@/components/data-table";
 import {
-  AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
   AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { accountSecurityError, accountSecurityErrorCode } from "@/lib/account-security";
 import type { SelfServiceAccountSession } from "@/lib/admin-sessions";
-import { authClient } from "@/lib/auth-client";
-import { getPostLogoutRedirect } from "@/lib/auth-policy";
+import { authClient, redirectAfterLogout } from "@/lib/auth-client";
 import { revokeAccountOwnedSession, revokeOtherAccountSessions } from "@/lib/auth-server";
 
 function FreshSessionRequiredFooter({ onError }: { onError: (message: string) => void }) {
-  const navigate = useNavigate();
   const [pending, setPending] = React.useState(false);
 
   const signInAgain = async () => {
@@ -35,7 +28,7 @@ function FreshSessionRequiredFooter({ onError }: { onError: (message: string) =>
         onError(accountSecurityError(result.error, "Unable to sign out. Try again."));
         return;
       }
-      await navigate({ to: getPostLogoutRedirect() });
+      redirectAfterLogout();
     } catch (error) {
       onError(accountSecurityError(error, "Unable to sign out. Try again."));
     } finally {
@@ -53,155 +46,67 @@ function FreshSessionRequiredFooter({ onError }: { onError: (message: string) =>
   );
 }
 
+function freshSessionFooter(cause: unknown, showMessage: (message: string) => void) {
+  return accountSecurityErrorCode(cause) === "SESSION_NOT_FRESH" ? (
+    <FreshSessionRequiredFooter onError={showMessage} />
+  ) : null;
+}
+
 function RevokeOwnedSession({ session }: { session: SelfServiceAccountSession }) {
   const router = useRouter();
-  const [open, setOpen] = React.useState(false);
-  const [pending, setPending] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  const [requiresFreshSignIn, setRequiresFreshSignIn] = React.useState(false);
-
-  const revoke = async () => {
-    setPending(true);
-    setError(null);
-    try {
-      await revokeAccountOwnedSession({ data: { sessionId: session.sessionId } });
-      setOpen(false);
-      toast.add({
-        title: "Session terminated",
-        description: `${session.browser} on ${session.operatingSystem} can no longer authenticate.`,
-        type: "success",
-      });
-      await router.invalidate();
-    } catch (caught) {
-      setRequiresFreshSignIn(accountSecurityErrorCode(caught) === "SESSION_NOT_FRESH");
-      setError(
-        accountSecurityError(caught, "Unable to terminate this Session. Refresh and try again."),
-      );
-    } finally {
-      setPending(false);
-    }
-  };
-
   return (
-    <AlertDialog
-      open={open}
-      onOpenChange={setOpen}
-      onOpenChangeComplete={(nextOpen) => {
-        if (!nextOpen) {
-          setError(null);
-          setPending(false);
-          setRequiresFreshSignIn(false);
-        }
+    <ConfirmActionDialog
+      trigger={
+        <Button variant="outline" size="sm">
+          Terminate
+        </Button>
+      }
+      title="Terminate this Session?"
+      description={`${session.browser} on ${session.operatingSystem} will be signed out immediately.`}
+      confirmLabel="Terminate Session"
+      getErrorMessage={(cause) =>
+        accountSecurityError(cause, "Unable to terminate this Session. Refresh and try again.")
+      }
+      renderErrorFooter={freshSessionFooter}
+      onConfirm={async () => {
+        await revokeAccountOwnedSession({ data: { sessionId: session.sessionId } });
+        toast.add({
+          title: "Session terminated",
+          description: `${session.browser} on ${session.operatingSystem} can no longer authenticate.`,
+          type: "success",
+        });
+        void router.invalidate();
       }}
-    >
-      <AlertDialogTrigger render={<Button variant="outline" size="sm" />}>
-        Terminate
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Terminate this Session?</AlertDialogTitle>
-          <AlertDialogDescription>
-            {session.browser} on {session.operatingSystem} will be signed out immediately.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        {requiresFreshSignIn ? (
-          <FreshSessionRequiredFooter onError={setError} />
-        ) : (
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              loading={pending}
-              disabled={pending}
-              onClick={() => void revoke()}
-            >
-              Terminate Session
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        )}
-      </AlertDialogContent>
-    </AlertDialog>
+    />
   );
 }
 
 function TerminateOtherSessions({ disabled }: { disabled: boolean }) {
   const router = useRouter();
-  const [open, setOpen] = React.useState(false);
-  const [pending, setPending] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  const [requiresFreshSignIn, setRequiresFreshSignIn] = React.useState(false);
-
-  const revoke = async () => {
-    setPending(true);
-    setError(null);
-    try {
-      await revokeOtherAccountSessions();
-      setOpen(false);
-      toast.add({
-        title: "Other Sessions terminated",
-        description: "This current Session remains active.",
-        type: "success",
-      });
-      await router.invalidate();
-    } catch (caught) {
-      setRequiresFreshSignIn(accountSecurityErrorCode(caught) === "SESSION_NOT_FRESH");
-      setError(
-        accountSecurityError(caught, "Unable to terminate other Sessions. Refresh and try again."),
-      );
-    } finally {
-      setPending(false);
-    }
-  };
-
   return (
-    <AlertDialog
-      open={open}
-      onOpenChange={setOpen}
-      onOpenChangeComplete={(nextOpen) => {
-        if (!nextOpen) {
-          setError(null);
-          setPending(false);
-          setRequiresFreshSignIn(false);
-        }
+    <ConfirmActionDialog
+      trigger={
+        <Button variant="outline" disabled={disabled}>
+          Terminate other Sessions
+        </Button>
+      }
+      title="Terminate every other Session?"
+      description="Every other browser and device will be signed out. This current Session remains active."
+      confirmLabel="Terminate other Sessions"
+      getErrorMessage={(cause) =>
+        accountSecurityError(cause, "Unable to terminate other Sessions. Refresh and try again.")
+      }
+      renderErrorFooter={freshSessionFooter}
+      onConfirm={async () => {
+        await revokeOtherAccountSessions();
+        toast.add({
+          title: "Other Sessions terminated",
+          description: "This current Session remains active.",
+          type: "success",
+        });
+        void router.invalidate();
       }}
-    >
-      <AlertDialogTrigger render={<Button variant="outline" disabled={disabled} />}>
-        Terminate other Sessions
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Terminate every other Session?</AlertDialogTitle>
-          <AlertDialogDescription>
-            Every other browser and device will be signed out. This current Session remains active.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        {requiresFreshSignIn ? (
-          <FreshSessionRequiredFooter onError={setError} />
-        ) : (
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              loading={pending}
-              disabled={pending}
-              onClick={() => void revoke()}
-            >
-              Terminate other Sessions
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        )}
-      </AlertDialogContent>
-    </AlertDialog>
+    />
   );
 }
 

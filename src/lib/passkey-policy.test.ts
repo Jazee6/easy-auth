@@ -61,16 +61,12 @@ describe("passkey-policy", () => {
       expect(isPasskeyCancellation({ code: "AUTH_CANCELLED" })).toBe(true);
       expect(isPasskeyCancellation({ code: "REGISTRATION_CANCELLED" })).toBe(true);
       expect(isPasskeyCancellation({ code: "ERROR_CEREMONY_ABORTED" })).toBe(true);
+      // Better Auth's client drops the cause of a dismissed prompt.
       expect(
         isPasskeyCancellation({
           code: "ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY",
-          cause: { name: "NotAllowedError" },
-        }),
-      ).toBe(true);
-      expect(
-        isPasskeyCancellation({
-          code: "ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY",
-          cause: { name: "AbortError" },
+          message: "The operation either timed out or was not allowed.",
+          status: 400,
         }),
       ).toBe(true);
       expect(isPasskeyCancellation({ name: "NotAllowedError" })).toBe(true);

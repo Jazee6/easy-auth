@@ -11,7 +11,6 @@ import {
   derivePasswordResetPayload,
   EMAIL_RESEND_COOLDOWN_SECONDS,
   emailSchema,
-  getPasswordConfirmationError,
   getPasswordResetRequestSuccessMessage,
   getPostPasswordResetRedirect,
   normalizeEmail,
@@ -189,7 +188,7 @@ export function ForgotPasswordForm({
                 <AlertTitle>{formError}</AlertTitle>
               </Alert>
             ) : infoMessage ? (
-              <Alert className="border-primary/20 bg-primary/10 text-primary">
+              <Alert variant="info">
                 <AlertTitle>{infoMessage}</AlertTitle>
               </Alert>
             ) : null}
@@ -281,16 +280,7 @@ export function ForgotPasswordForm({
                   )}
                 </form.Field>
 
-                <form.Field
-                  name="confirmPassword"
-                  validators={{
-                    onChangeListenTo: ["password"],
-                    onChange: ({ value, fieldApi }) => {
-                      const password = fieldApi.form.getFieldValue("password");
-                      return getPasswordConfirmationError(password, value);
-                    },
-                  }}
-                >
+                <form.Field name="confirmPassword">
                   {(field) => (
                     <Field data-invalid={field.state.meta.errors.length > 0 ? true : undefined}>
                       <FieldLabel htmlFor="confirm-password">Confirm new password</FieldLabel>
@@ -307,11 +297,7 @@ export function ForgotPasswordForm({
                         }}
                         aria-invalid={field.state.meta.errors.length > 0}
                       />
-                      <FieldError
-                        errors={field.state.meta.errors.map((error) =>
-                          typeof error === "string" ? { message: error } : error,
-                        )}
-                      />
+                      <FieldError errors={field.state.meta.errors} />
                     </Field>
                   )}
                 </form.Field>
@@ -325,7 +311,7 @@ export function ForgotPasswordForm({
                 onSuccess={setTurnstileToken}
                 onExpire={() => setTurnstileToken(null)}
                 onError={() => {
-                  resetCaptcha();
+                  setTurnstileToken(null);
                   setFormError("Security verification encountered an error. Please try again.");
                 }}
               />

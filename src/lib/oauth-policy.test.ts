@@ -205,12 +205,20 @@ describe("OAuth management policy", () => {
   test("preserves the signed authorization query through email verification", () => {
     const result = getPendingOAuthVerificationUrl(
       "?client_id=client-1&state=state-1&sig=signed&ba_param=client_id",
-      " User@Example.com ",
+      { email: " User@Example.com " },
     );
     expect(result).toBe(
       "/verify-email?client_id=client-1&state=state-1&sig=signed&ba_param=client_id&email=user%40example.com",
     );
-    expect(getPendingOAuthVerificationUrl("?client_id=client-1", "user@example.com")).toBeNull();
+    expect(
+      getPendingOAuthVerificationUrl("?client_id=client-1&sig=signed", {
+        email: "user@example.com",
+        codeSent: true,
+      }),
+    ).toBe("/verify-email?client_id=client-1&sig=signed&email=user%40example.com&codeSent=true");
+    expect(
+      getPendingOAuthVerificationUrl("?client_id=client-1", { email: "user@example.com" }),
+    ).toBeNull();
   });
 
   test("validates redirect URI policy before atomic client updates", () => {

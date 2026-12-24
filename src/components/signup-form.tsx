@@ -68,7 +68,10 @@ export function SignupForm({ className, ...props }: React.ComponentProps<typeof 
         const oauthVerificationUrl =
           typeof window === "undefined"
             ? null
-            : getPendingOAuthVerificationUrl(window.location.search, payload.email);
+            : getPendingOAuthVerificationUrl(window.location.search, {
+                email: payload.email,
+                codeSent: true,
+              });
         if (oauthVerificationUrl) {
           window.location.assign(oauthVerificationUrl);
           return;
@@ -110,7 +113,7 @@ export function SignupForm({ className, ...props }: React.ComponentProps<typeof 
 
               <form.Field name="email">
                 {(field) => (
-                  <Field>
+                  <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
                     <FieldLabel htmlFor="email">Email</FieldLabel>
                     <Input
                       id="email"
@@ -124,6 +127,7 @@ export function SignupForm({ className, ...props }: React.ComponentProps<typeof 
                         setFormError(null);
                         field.handleChange(e.target.value);
                       }}
+                      aria-invalid={field.state.meta.errors.length > 0}
                     />
                     <FieldError errors={field.state.meta.errors} />
                   </Field>
@@ -132,7 +136,7 @@ export function SignupForm({ className, ...props }: React.ComponentProps<typeof 
 
               <form.Field name="password">
                 {(field) => (
-                  <Field>
+                  <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
                     <FieldLabel htmlFor="password">Password</FieldLabel>
                     <Input
                       id="password"
@@ -145,6 +149,7 @@ export function SignupForm({ className, ...props }: React.ComponentProps<typeof 
                         setFormError(null);
                         field.handleChange(e.target.value);
                       }}
+                      aria-invalid={field.state.meta.errors.length > 0}
                     />
                     <FieldError errors={field.state.meta.errors} />
                   </Field>
@@ -157,7 +162,7 @@ export function SignupForm({ className, ...props }: React.ComponentProps<typeof 
                 onSuccess={(token) => setTurnstileToken(token)}
                 onExpire={() => setTurnstileToken(null)}
                 onError={() => {
-                  resetCaptcha();
+                  setTurnstileToken(null);
                   setFormError(
                     "Security verification encountered an error. Please refresh and try again.",
                   );

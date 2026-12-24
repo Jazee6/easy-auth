@@ -61,6 +61,7 @@ import {
   ItemTitle,
 } from "@/components/ui/item";
 import { toast } from "@/components/ui/toast";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 const addPasskeyFormSchema = v.object({
   name: passkeyNameSchema,
@@ -89,9 +90,11 @@ export function PasskeySettings({
 
   const [isWebAuthnSupported, setIsWebAuthnSupported] = React.useState(true);
   const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
+  const [addError, setAddError] = React.useState<string | null>(null);
   const isAddingRef = React.useRef(false);
 
   const [isRenameDialogOpen, setIsRenameDialogOpen] = React.useState(false);
+  const [renameError, setRenameError] = React.useState<string | null>(null);
   const [targetPasskeyForRename, setTargetPasskeyForRename] = React.useState<PasskeyItem | null>(
     null,
   );
@@ -129,19 +132,19 @@ export function PasskeySettings({
     },
     onSubmit: async ({ value }) => {
       isAddingRef.current = true;
+      setAddError(null);
       try {
         const result = await authClient.passkey.addPasskey({
           name: value.name.trim() || undefined,
         });
 
-        // If dialog closed or cancelled while ceremony was in flight, abort silently
-        if (!isAddingRef.current) return;
+        // Closing the dialog cancels the ceremony, but a passkey the server already
+        // accepted stays registered, so success is reported either way.
+        const wasCancelled = !isAddingRef.current;
         isAddingRef.current = false;
 
         if (result.error) {
-          if (isPasskeyCancellation(result.error)) {
-            return;
-          }
+          if (wasCancelled || isPasskeyCancellation(result.error)) return;
           const errorCode = (result.error as { code?: string } | null)?.code;
           if (errorCode === "SESSION_NOT_FRESH") {
             toast.add({
@@ -165,11 +168,7 @@ export function PasskeySettings({
             );
             return;
           }
-          toast.add({
-            title: "Passkey was not added",
-            description: translatePasskeyError(result.error),
-            type: "error",
-          });
+          setAddError(translatePasskeyError(result.error));
           return;
         }
 
@@ -184,11 +183,7 @@ export function PasskeySettings({
         if (!isAddingRef.current) return;
         isAddingRef.current = false;
         if (isPasskeyCancellation(err)) return;
-        toast.add({
-          title: "Passkey was not added",
-          description: translatePasskeyError(err),
-          type: "error",
-        });
+        setAddError(translatePasskeyError(err));
       }
     },
   });
@@ -225,6 +220,7 @@ export function PasskeySettings({
     onSubmit: async ({ value }) => {
       if (!targetPasskeyForRename) return;
 
+      setRenameError(null);
       try {
         const result = await authClient.passkey.updatePasskey({
           id: targetPasskeyForRename.id,
@@ -232,11 +228,7 @@ export function PasskeySettings({
         });
 
         if (result.error) {
-          toast.add({
-            title: "Failed to rename passkey",
-            description: translatePasskeyError(result.error),
-            type: "error",
-          });
+          setRenameError(translatePasskeyError(result.error));
           return;
         }
 
@@ -248,11 +240,7 @@ export function PasskeySettings({
         });
         await router.invalidate();
       } catch (err) {
-        toast.add({
-          title: "Failed to rename passkey",
-          description: translatePasskeyError(err),
-          type: "error",
-        });
+        setRenameError(translatePasskeyError(err));
       }
     },
   });
@@ -385,15 +373,23 @@ export function PasskeySettings({
                     <Button variant="ghost" size="sm" onClick={() => openRenameDialog(pk)}>
                       Rename
                     </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={!canDelete}
-                      onClick={() => openDeleteDialog(pk)}
-                      title={!canDelete ? "Cannot delete your only sign-in method" : undefined}
-                    >
-                      Delete
-                    </Button>
+                    {canDelete ? (
+                      <Button variant="outline" size="sm" onClick={() => openDeleteDialog(pk)}>
+                        Delete
+                      </Button>
+                    ) : (
+                      <TooltipProvider>
+                        <Tooltip>
+                          {/* A disabled button gets no pointer or focus events, so the wrapper does. */}
+                          <TooltipTrigger render={<span tabIndex={0} />}>
+                            <Button variant="outline" size="sm" disabled>
+                              Delete
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>Cannot delete your only sign-in method</TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    )}
                   </ItemActions>
                 </Item>
               );
@@ -423,6 +419,7 @@ export function PasskeySettings({
           onOpenChangeComplete={(open) => {
             if (!open) {
               cancelAddCeremony();
+              setAddError(null);
               addForm.reset();
             }
           }}
@@ -455,9 +452,14 @@ export function PasskeySettings({
                         placeholder="e.g. Work Laptop, Personal Phone"
                         value={field.state.value}
                         onBlur={field.handleBlur}
-                        onChange={(e) => field.handleChange(e.target.value)}
+                        onChange={(e) => {
+                          setAddError(null);
+                          field.handleChange(e.target.value);
+                        }}
+                        aria-invalid={field.state.meta.errors.length > 0}
                       />
                       <FieldError errors={field.state.meta.errors} />
+                      {addError && <FieldError>{addError}</FieldError>}
                     </Field>
                   )}
                 </addForm.Field>
@@ -491,6 +493,7 @@ export function PasskeySettings({
           onOpenChangeComplete={(open) => {
             if (!open) {
               setTargetPasskeyForRename(null);
+              setRenameError(null);
               renameForm.reset();
             }
           }}
@@ -521,9 +524,14 @@ export function PasskeySettings({
                         name={field.name}
                         value={field.state.value}
                         onBlur={field.handleBlur}
-                        onChange={(e) => field.handleChange(e.target.value)}
+                        onChange={(e) => {
+                          setRenameError(null);
+                          field.handleChange(e.target.value);
+                        }}
+                        aria-invalid={field.state.meta.errors.length > 0}
                       />
                       <FieldError errors={field.state.meta.errors} />
+                      {renameError && <FieldError>{renameError}</FieldError>}
                     </Field>
                   )}
                 </renameForm.Field>

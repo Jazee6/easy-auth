@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { useForm } from "@tanstack/react-form";
+import { useState, type ReactNode } from "react";
+import { useForm, useStore } from "@tanstack/react-form";
 import { useRouter } from "@tanstack/react-router";
 import * as v from "valibot";
 import {
@@ -208,7 +208,7 @@ export function OAuthClientDialog({
                   type: "info",
                 },
           );
-          handleOpenChange(false);
+          setOpen(false);
           if (update.updated) await router.invalidate();
           return;
         }
@@ -227,17 +227,17 @@ export function OAuthClientDialog({
     },
   });
 
-  useEffect(() => {
-    if (open) {
-      form.reset(getDefaultValues(client));
-      setError(null);
-      setResult(null);
-    }
-  }, [client?.clientId, form, open]);
+  const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
 
-  function handleOpenChange(nextOpen: boolean) {
+  function setOpen(nextOpen: boolean) {
     if (controlledOpen === undefined) setInternalOpen(nextOpen);
     onOpenChange?.(nextOpen);
+  }
+
+  function handleOpenChange(nextOpen: boolean) {
+    // Closing mid-request would drop the one-time client secret in its response.
+    if (!nextOpen && isSubmitting) return;
+    setOpen(nextOpen);
   }
 
   function handleOpenChangeComplete(nextOpen: boolean) {
@@ -335,7 +335,7 @@ export function OAuthClientDialog({
       {!isEdit && (
         <ResponsiveDialogTrigger render={<Button />}>Register client</ResponsiveDialogTrigger>
       )}
-      <ResponsiveDialogContent className="sm:max-w-lg">
+      <ResponsiveDialogContent className="sm:max-w-lg" showCloseButton={!isSubmitting}>
         {result ? (
           <RegistrationResult result={result} />
         ) : (
@@ -457,16 +457,14 @@ export function OAuthClientDialog({
               })}
             </FieldGroup>
             <ResponsiveDialogFooter className="mt-6">
-              <ResponsiveDialogClose render={<Button type="button" variant="outline" />}>
+              <ResponsiveDialogClose
+                render={<Button type="button" variant="outline" disabled={isSubmitting} />}
+              >
                 Cancel
               </ResponsiveDialogClose>
-              <form.Subscribe selector={(state) => state.isSubmitting}>
-                {(isSubmitting) => (
-                  <Button type="submit" loading={isSubmitting} disabled={isSubmitting}>
-                    {isEdit ? "Save changes" : "Register client"}
-                  </Button>
-                )}
-              </form.Subscribe>
+              <Button type="submit" loading={isSubmitting} disabled={isSubmitting}>
+                {isEdit ? "Save changes" : "Register client"}
+              </Button>
             </ResponsiveDialogFooter>
           </form>
         )}

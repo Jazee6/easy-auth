@@ -8,18 +8,19 @@ export function isTheme(value: unknown): value is Theme {
   return themes.includes(value as Theme);
 }
 
-export function readStoredTheme(storage: Pick<Storage, "getItem">): Theme {
+/** Takes a getter because reading `window.localStorage` itself throws when storage is blocked. */
+export function readStoredTheme(getStorage: () => Pick<Storage, "getItem">): Theme {
   try {
-    const storedTheme = storage.getItem(THEME_STORAGE_KEY);
+    const storedTheme = getStorage().getItem(THEME_STORAGE_KEY);
     return isTheme(storedTheme) ? storedTheme : "system";
   } catch {
     return "system";
   }
 }
 
-export function writeStoredTheme(storage: Pick<Storage, "setItem">, theme: Theme): void {
+export function writeStoredTheme(getStorage: () => Pick<Storage, "setItem">, theme: Theme): void {
   try {
-    storage.setItem(THEME_STORAGE_KEY, theme);
+    getStorage().setItem(THEME_STORAGE_KEY, theme);
   } catch {
     // Storage can be unavailable; the theme still applies to this page.
   }

@@ -11,11 +11,17 @@ const searchSchema = v.object({
 
 export const Route = createFileRoute("/verify-email")({
   head: () => privatePageHead("Verify email"),
-  validateSearch: (search) => {
+  validateSearch: (search: Record<string, unknown>): { email?: string; codeSent?: true } => {
     const result = v.safeParse(searchSchema, search);
-    return result.success && result.output.email
-      ? { email: normalizeEmail(result.output.email) }
-      : {};
+    return {
+      ...(result.success && result.output.email
+        ? { email: normalizeEmail(result.output.email) }
+        : {}),
+      // Signed OAuth queries keep every value as a string.
+      ...(search.codeSent === true || search.codeSent === "true"
+        ? { codeSent: true as const }
+        : {}),
+    };
   },
   beforeLoad: async () => {
     const session = await fetchAuthoritativeSession();
@@ -32,12 +38,12 @@ export const Route = createFileRoute("/verify-email")({
 });
 
 function VerifyEmailPage() {
-  const { email } = Route.useSearch();
+  const { email, codeSent = false } = Route.useSearch();
 
   return (
     <div className="flex min-h-svh w-full items-center justify-center p-6 md:p-10">
       <div className="w-full max-w-sm">
-        <VerifyEmailForm initialEmail={email} />
+        <VerifyEmailForm initialEmail={email} codeSent={codeSent} />
       </div>
     </div>
   );

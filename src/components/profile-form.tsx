@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { useForm } from "@tanstack/react-form";
+import { CircleAlertIcon } from "lucide-react";
 
 import { authClient } from "@/lib/auth-client";
 import { getInitials, profileSchema, translateProfileError } from "@/lib/auth-policy";
 import { PageHeader } from "@/components/page-header";
+import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -20,6 +22,7 @@ export function ProfileForm({
   };
 }) {
   const router = useRouter();
+  const [formError, setFormError] = useState<string | null>(null);
   const [previewImage, setPreviewImage] = useState(user.image ?? "");
 
   const form = useForm({
@@ -32,6 +35,7 @@ export function ProfileForm({
     },
     onSubmit: async ({ value }) => {
       const trimmedImage = value.image?.trim() || null;
+      setFormError(null);
 
       try {
         const res = await authClient.updateUser({
@@ -40,11 +44,7 @@ export function ProfileForm({
         });
 
         if (res.error) {
-          toast.add({
-            title: "Update failed",
-            description: translateProfileError(res.error),
-            type: "error",
-          });
+          setFormError(translateProfileError(res.error));
           return;
         }
 
@@ -56,11 +56,7 @@ export function ProfileForm({
 
         await router.invalidate();
       } catch (err) {
-        toast.add({
-          title: "Update failed",
-          description: translateProfileError(err),
-          type: "error",
-        });
+        setFormError(translateProfileError(err));
       }
     },
   });
@@ -78,6 +74,12 @@ export function ProfileForm({
         }}
       >
         <FieldGroup>
+          {formError && (
+            <Alert variant="destructive">
+              <CircleAlertIcon />
+              <AlertTitle>{formError}</AlertTitle>
+            </Alert>
+          )}
           <div className="flex flex-col items-start py-2">
             <Avatar className="h-16 w-16">
               <AvatarImage src={previewImage || undefined} alt={user.name} />
@@ -89,14 +91,18 @@ export function ProfileForm({
 
           <form.Field name="name">
             {(field) => (
-              <Field>
+              <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
                 <FieldLabel htmlFor="name">Nick Name</FieldLabel>
                 <Input
                   id="name"
                   name={field.name}
                   value={field.state.value}
                   onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
+                  onChange={(e) => {
+                    setFormError(null);
+                    field.handleChange(e.target.value);
+                  }}
+                  aria-invalid={field.state.meta.errors.length > 0}
                 />
                 <FieldError errors={field.state.meta.errors} />
               </Field>
@@ -105,7 +111,7 @@ export function ProfileForm({
 
           <form.Field name="image">
             {(field) => (
-              <Field>
+              <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
                 <FieldLabel htmlFor="image">Avatar URL (Optional)</FieldLabel>
                 <Input
                   id="image"
@@ -118,9 +124,11 @@ export function ProfileForm({
                     setPreviewImage(field.state.value);
                   }}
                   onChange={(e) => {
+                    setFormError(null);
                     field.handleChange(e.target.value);
                     setPreviewImage(e.target.value);
                   }}
+                  aria-invalid={field.state.meta.errors.length > 0}
                 />
                 <FieldError errors={field.state.meta.errors} />
               </Field>

@@ -8,6 +8,7 @@ import {
 import { oauthProviderClient } from "@better-auth/oauth-provider/client";
 import { passkeyClient } from "@better-auth/passkey/client";
 
+import { getPostLogoutRedirect } from "./auth-policy";
 import { getOAuthContinuationPayload, type PendingOAuthContinuation } from "./oauth-policy";
 import { getTwoFactorChallengeUrl } from "./two-factor-challenge";
 
@@ -27,6 +28,11 @@ export const authClient = createAuthClient({
     passkeyClient(),
   ],
 });
+
+/** Leaves with a full page load so no cached data of the signed-out Account stays in memory. */
+export function redirectAfterLogout(): void {
+  window.location.assign(getPostLogoutRedirect());
+}
 
 export function hasPendingOAuthFlow(): boolean {
   if (typeof window === "undefined") return false;

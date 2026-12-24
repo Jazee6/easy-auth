@@ -52,68 +52,20 @@ export function derivePasskeyRpConfig(betterAuthUrl?: string): PasskeyRpConfig {
   };
 }
 
+// The browser reports a dismissed or timed-out prompt as NotAllowedError, which
+// SimpleWebAuthn passes through. Better Auth's client keeps only its code, not the cause.
+const cancellationCodes = new Set([
+  "AUTH_CANCELLED",
+  "REGISTRATION_CANCELLED",
+  "ERROR_CEREMONY_ABORTED",
+  "ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY",
+]);
+
 export function isPasskeyCancellation(error: unknown): boolean {
-  if (!error) return false;
-
-  const code =
-    typeof error === "object" && error !== null && "code" in error
-      ? String((error as { code: unknown }).code)
-      : "";
-
-  const name =
-    typeof error === "object" && error !== null && "name" in error
-      ? String((error as { name: unknown }).name)
-      : "";
-
-  const cause =
-    typeof error === "object" && error !== null && "cause" in error
-      ? (error as { cause: unknown }).cause
-      : null;
-
-  const causeName =
-    typeof cause === "object" && cause !== null && "name" in cause
-      ? String((cause as { name: unknown }).name)
-      : "";
-
-  // Server authorization and validation errors are never cancellations
-  if (
-    code === "YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY" ||
-    code === "USER_VERIFICATION_REQUIRED" ||
-    code === "SESSION_REQUIRED" ||
-    code === "SESSION_NOT_FRESH" ||
-    code === "ACCOUNT_BANNED" ||
-    code === "EMAIL_NOT_VERIFIED" ||
-    code === "PASSKEY_NOT_FOUND" ||
-    code === "AUTHENTICATION_FAILED" ||
-    code === "FAILED_TO_VERIFY_REGISTRATION" ||
-    code === "FAILED_TO_UPDATE_PASSKEY" ||
-    code === "CANNOT_DELETE_LAST_METHOD" ||
-    code === "FAILED_TO_UNLINK_LAST_ACCOUNT"
-  ) {
-    return false;
-  }
-
-  // Exact documented client cancellation codes and names
-  if (
-    code === "AUTH_CANCELLED" ||
-    code === "REGISTRATION_CANCELLED" ||
-    code === "ERROR_CEREMONY_ABORTED"
-  ) {
-    return true;
-  }
-
-  if (
-    code === "ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY" &&
-    (causeName === "NotAllowedError" || causeName === "AbortError")
-  ) {
-    return true;
-  }
-
-  if (name === "NotAllowedError" || name === "AbortError") {
-    return true;
-  }
-
-  return false;
+  if (typeof error !== "object" || error === null) return false;
+  const { code, name } = error as { code?: unknown; name?: unknown };
+  if (typeof code === "string") return cancellationCodes.has(code);
+  return name === "NotAllowedError" || name === "AbortError";
 }
 
 export function translatePasskeyError(error: unknown): string {

@@ -1,21 +1,9 @@
-import { useState } from "react";
 import { useRouter } from "@tanstack/react-router";
-import { CircleAlertIcon, LayoutGrid } from "lucide-react";
+import { LayoutGrid } from "lucide-react";
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
 import { LocalDateTime } from "@/components/local-date-time";
 import { PageHeader } from "@/components/page-header";
-import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
@@ -31,22 +19,6 @@ interface AuthorizationItem {
 
 export function AuthorizedApplications({ applications }: { applications: AuthorizationItem[] }) {
   const router = useRouter();
-  const [pendingId, setPendingId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const revoke = async (clientId: string) => {
-    setPendingId(clientId);
-    setError(null);
-    try {
-      await revokeApplicationAuthorization({ data: { clientId } });
-      await router.invalidate();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to revoke this authorization.");
-    } finally {
-      setPendingId(null);
-    }
-  };
-
   return (
     <div className="w-full max-w-4xl flex flex-col gap-6">
       <PageHeader
@@ -60,12 +32,6 @@ export function AuthorizedApplications({ applications }: { applications: Authori
         >
           Applications
         </h2>
-        {error && (
-          <Alert variant="destructive">
-            <CircleAlertIcon />
-            <AlertTitle>{error}</AlertTitle>
-          </Alert>
-        )}
         {applications.length === 0 ? (
           <Empty>
             <EmptyHeader>
@@ -94,37 +60,21 @@ export function AuthorizedApplications({ applications }: { applications: Authori
                   Authorized <LocalDateTime value={application.authorizedAt} />
                 </p>
               </div>
-              <AlertDialog>
-                <AlertDialogTrigger
-                  render={
-                    <Button variant="destructive" disabled={pendingId === application.clientId} />
-                  }
-                >
-                  Revoke
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>
-                      Revoke {application.clientName ?? "this application"}?
-                    </AlertDialogTitle>
-                    <AlertDialogDescription>
-                      This removes the Application Authorization and invalidates its refresh and
-                      access tokens. It does not remove a Sign-in Method or your Easy Auth Session.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction
-                      variant="destructive"
-                      loading={pendingId === application.clientId}
-                      disabled={pendingId === application.clientId}
-                      onClick={() => revoke(application.clientId)}
-                    >
-                      Revoke authorization
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
+              <ConfirmActionDialog
+                trigger={<Button variant="destructive">Revoke</Button>}
+                title={`Revoke ${application.clientName ?? "this application"}?`}
+                description="This removes the Application Authorization and invalidates its refresh and access tokens. It does not remove a Sign-in Method or your Easy Auth Session."
+                confirmLabel="Revoke authorization"
+                getErrorMessage={(cause) =>
+                  cause instanceof Error ? cause.message : "Unable to revoke this authorization."
+                }
+                onConfirm={async () => {
+                  await revokeApplicationAuthorization({
+                    data: { clientId: application.clientId },
+                  });
+                  void router.invalidate();
+                }}
+              />
             </div>
           ))
         )}

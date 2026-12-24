@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useForm } from "@tanstack/react-form";
 import { CircleAlertIcon, Fingerprint } from "lucide-react";
@@ -82,6 +82,8 @@ export function LoginForm({
     await navigate({ href: destination });
   };
 
+  const onConditionalSignIn = useEffectEvent(handlePostSignInRedirect);
+
   useEffect(() => {
     let active = true;
     setLastUsedLoginMethod(authClient.getLastUsedLoginMethod());
@@ -115,7 +117,7 @@ export function LoginForm({
         // The OAuth provider has already redirected; do not resume the same request again.
         if (res.data && "redirect" in res.data && res.data.redirect) return;
         if (res.data?.session) {
-          await handlePostSignInRedirect();
+          await onConditionalSignIn();
         }
       } catch (err) {
         if (!active || activeCeremonyRef.current !== "conditional") return;
@@ -141,8 +143,14 @@ export function LoginForm({
     activeCeremonyRef.current = "explicit";
 
     try {
-      const res = await authClient.signIn.passkey();
+      let res = await authClient.signIn.passkey();
       if (activeCeremonyRef.current !== "explicit") return;
+      // An autofill ceremony that was still fetching its options cannot be cancelled up
+      // front; when it starts late it aborts this one, so take the prompt back once.
+      if ((res.error as { code?: string } | null)?.code === "ERROR_CEREMONY_ABORTED") {
+        res = await authClient.signIn.passkey();
+        if (activeCeremonyRef.current !== "explicit") return;
+      }
 
       if (res.error) {
         if (!isPasskeyCancellation(res.error)) {
@@ -212,7 +220,7 @@ export function LoginForm({
             const oauthVerificationUrl =
               typeof window === "undefined"
                 ? null
-                : getPendingOAuthVerificationUrl(window.location.search, email);
+                : getPendingOAuthVerificationUrl(window.location.search, { email });
             if (oauthVerificationUrl) {
               window.location.assign(oauthVerificationUrl);
               return;
@@ -265,7 +273,7 @@ export function LoginForm({
 
               <form.Field name="email">
                 {(field) => (
-                  <Field>
+                  <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
                     <FieldLabel htmlFor="email">Email</FieldLabel>
                     <Input
                       id="email"
@@ -279,6 +287,7 @@ export function LoginForm({
                         setFormError(null);
                         field.handleChange(e.target.value);
                       }}
+                      aria-invalid={field.state.meta.errors.length > 0}
                     />
                     <FieldError errors={field.state.meta.errors} />
                   </Field>
@@ -287,7 +296,7 @@ export function LoginForm({
 
               <form.Field name="password">
                 {(field) => (
-                  <Field>
+                  <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
                     <div className="flex items-center justify-between">
                       <FieldLabel htmlFor="password">Password</FieldLabel>
                       <Link
@@ -308,6 +317,7 @@ export function LoginForm({
                         setFormError(null);
                         field.handleChange(e.target.value);
                       }}
+                      aria-invalid={field.state.meta.errors.length > 0}
                     />
                     <FieldError errors={field.state.meta.errors} />
                   </Field>

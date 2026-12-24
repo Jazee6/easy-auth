@@ -23,14 +23,24 @@ import { Turnstile, type TurnstileRef } from "@/components/turnstile";
 
 export interface VerifyEmailFormProps extends React.ComponentProps<typeof Card> {
   initialEmail?: string;
+  /** Whether a code was just emailed; otherwise the visitor has to request one. */
+  codeSent?: boolean;
 }
 
-export function VerifyEmailForm({ initialEmail = "", className, ...props }: VerifyEmailFormProps) {
+export function VerifyEmailForm({
+  initialEmail = "",
+  codeSent = false,
+  className,
+  ...props
+}: VerifyEmailFormProps) {
   const navigate = useNavigate();
   const [formError, setFormError] = React.useState<string | null>(null);
   const [infoMessage, setInfoMessage] = React.useState<string | null>(null);
   const [isResending, setIsResending] = React.useState(false);
-  const [resendCooldown, setResendCooldown] = React.useState(EMAIL_RESEND_COOLDOWN_SECONDS);
+  const [hasSentCode, setHasSentCode] = React.useState(codeSent);
+  const [resendCooldown, setResendCooldown] = React.useState(
+    codeSent ? EMAIL_RESEND_COOLDOWN_SECONDS : 0,
+  );
   const [turnstileToken, setTurnstileToken] = React.useState<string | null>(null);
   const turnstileRef = React.useRef<TurnstileRef>(null);
 
@@ -125,6 +135,7 @@ export function VerifyEmailForm({ initialEmail = "", className, ...props }: Veri
         return;
       }
 
+      setHasSentCode(true);
       setResendCooldown(EMAIL_RESEND_COOLDOWN_SECONDS);
       setInfoMessage("A new verification code has been sent to your email.");
     } catch {
@@ -140,7 +151,9 @@ export function VerifyEmailForm({ initialEmail = "", className, ...props }: Veri
       <CardHeader>
         <CardTitle>Verify your email</CardTitle>
         <CardDescription>
-          Enter the 6-digit verification code sent to{" "}
+          {hasSentCode
+            ? "Enter the 6-digit verification code sent to "
+            : "Request a 6-digit verification code below. We will send it to "}
           <strong className="text-foreground">{normalizedEmail || "your email"}</strong>
         </CardDescription>
       </CardHeader>
@@ -160,7 +173,7 @@ export function VerifyEmailForm({ initialEmail = "", className, ...props }: Veri
                 <AlertTitle>{formError}</AlertTitle>
               </Alert>
             ) : infoMessage ? (
-              <Alert className="border-primary/20 bg-primary/10 text-primary">
+              <Alert variant="info">
                 <AlertTitle>{infoMessage}</AlertTitle>
               </Alert>
             ) : null}
@@ -215,8 +228,9 @@ export function VerifyEmailForm({ initialEmail = "", className, ...props }: Veri
 
             <div className="pt-2 border-t border-border">
               <FieldDescription className="mb-2 text-center">
-                Didn't receive the code or it expired? Complete the check below to request a new
-                code.
+                {hasSentCode
+                  ? "Didn't receive the code or it expired? Complete the check below to request a new code."
+                  : "Complete the check below to receive a code."}
               </FieldDescription>
               <Turnstile
                 ref={turnstileRef}
@@ -224,7 +238,7 @@ export function VerifyEmailForm({ initialEmail = "", className, ...props }: Veri
                 onSuccess={(token) => setTurnstileToken(token)}
                 onExpire={() => setTurnstileToken(null)}
                 onError={() => {
-                  resetCaptcha();
+                  setTurnstileToken(null);
                   setFormError("Security verification encountered an error. Please try again.");
                 }}
               />
@@ -236,7 +250,11 @@ export function VerifyEmailForm({ initialEmail = "", className, ...props }: Veri
                 onClick={handleResendOtp}
                 className="w-full mt-2"
               >
-                {resendCooldown > 0 ? `Resend code (${resendCooldown}s)` : "Resend code"}
+                {resendCooldown > 0
+                  ? `Resend code (${resendCooldown}s)`
+                  : hasSentCode
+                    ? "Resend code"
+                    : "Send code"}
               </Button>
             </div>
 

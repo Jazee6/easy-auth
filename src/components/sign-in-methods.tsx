@@ -194,6 +194,7 @@ export function SignInMethods({
   errorProvider,
   resumePasskeyRegistration,
 }: SignInMethodsProps) {
+  const router = useRouter();
   const methodState = deriveSignInMethodState(accounts, passkeys);
 
   React.useEffect(() => {
@@ -216,7 +217,21 @@ export function SignInMethods({
         type: "error",
       });
     }
-  }, [error, errorProvider, status]);
+
+    // The outcome is shown once; reloading the page must not repeat it.
+    if (status || error) {
+      void router.navigate({
+        to: "/sign-in-methods",
+        search: (previous) => ({
+          ...previous,
+          status: undefined,
+          error: undefined,
+          provider: undefined,
+        }),
+        replace: true,
+      });
+    }
+  }, [error, errorProvider, router, status]);
 
   return (
     <div className="w-full max-w-2xl flex flex-col gap-6">

@@ -19,29 +19,22 @@ describe("theme policy", () => {
   });
 
   it("reads valid preferences and falls back to system", () => {
-    expect(readStoredTheme({ getItem: () => "dark" })).toBe("dark");
-    expect(readStoredTheme({ getItem: () => "invalid" })).toBe("system");
+    expect(readStoredTheme(() => ({ getItem: () => "dark" }))).toBe("dark");
+    expect(readStoredTheme(() => ({ getItem: () => "invalid" }))).toBe("system");
     expect(
-      readStoredTheme({
-        getItem() {
-          throw new Error("storage unavailable");
-        },
+      readStoredTheme(() => {
+        throw new Error("storage unavailable");
       }),
     ).toBe("system");
   });
 
   it("stores preferences without surfacing unavailable storage", () => {
     const values = new Map<string, string>();
-    writeStoredTheme({ setItem: (key, value) => values.set(key, value) }, "light");
+    writeStoredTheme(() => ({ setItem: (key, value) => values.set(key, value) }), "light");
     expect(values.get(THEME_STORAGE_KEY)).toBe("light");
-    writeStoredTheme(
-      {
-        setItem() {
-          throw new Error("storage unavailable");
-        },
-      },
-      "dark",
-    );
+    writeStoredTheme(() => {
+      throw new Error("storage unavailable");
+    }, "dark");
   });
 
   it("resolves system preference without overriding explicit choices", () => {

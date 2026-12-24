@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Link, useRouter } from "@tanstack/react-router";
-import { useForm } from "@tanstack/react-form";
+import { useForm, useStore } from "@tanstack/react-form";
 import { Download, KeyRound, ShieldCheck } from "lucide-react";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
 import encodeQR from "qr";
@@ -232,11 +232,17 @@ function EnrollmentDialog() {
     verificationForm.reset();
   };
 
+  // Closing mid-request would drop the setup key or Backup Codes in its response.
+  const isConfirming = useStore(passwordForm.store, (state) => state.isSubmitting);
+  const isVerifying = useStore(verificationForm.store, (state) => state.isSubmitting);
+  const isBusy = isConfirming || isVerifying;
+
   const requestOpenChange = (nextOpen: boolean) => {
     if (nextOpen) {
       setOpen(true);
       return;
     }
+    if (isBusy) return;
     if (stage === "codes" && !acknowledged && !allowClose.current) {
       setDiscardOpen(true);
       return;
@@ -259,7 +265,7 @@ function EnrollmentDialog() {
         }}
       >
         <ResponsiveDialogTrigger render={<Button />}>Set up</ResponsiveDialogTrigger>
-        <ResponsiveDialogContent className="sm:max-w-lg">
+        <ResponsiveDialogContent className="sm:max-w-lg" showCloseButton={!isBusy}>
           <ResponsiveDialogHeader>
             <ResponsiveDialogTitle>
               {stage === "password"
@@ -307,13 +313,19 @@ function EnrollmentDialog() {
                               setFormError(null);
                               field.handleChange(event.target.value);
                             }}
+                            aria-invalid={field.state.meta.errors.length > 0}
                           />
                           <FieldError errors={field.state.meta.errors} />
                         </Field>
                       )}
                     </passwordForm.Field>
                     <ResponsiveDialogFooter>
-                      <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={isSubmitting}
+                        onClick={() => setOpen(false)}
+                      >
                         Cancel
                       </Button>
                       <Button type="submit" loading={isSubmitting} disabled={isSubmitting}>
@@ -390,7 +402,12 @@ function EnrollmentDialog() {
                       )}
                     </verificationForm.Field>
                     <ResponsiveDialogFooter>
-                      <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={isSubmitting}
+                        onClick={() => setOpen(false)}
+                      >
                         Cancel setup
                       </Button>
                       <Button type="submit" loading={isSubmitting} disabled={isSubmitting}>
@@ -493,11 +510,15 @@ function RegenerateBackupCodesDialog() {
     form.reset();
   };
 
+  // Closing mid-request would drop the new Backup Codes after the old set is invalid.
+  const isBusy = useStore(form.store, (state) => state.isSubmitting);
+
   const requestOpenChange = (nextOpen: boolean) => {
     if (nextOpen) {
       setOpen(true);
       return;
     }
+    if (isBusy) return;
     if (codes && !acknowledged && !allowClose.current) {
       setDiscardOpen(true);
       return;
@@ -517,7 +538,7 @@ function RegenerateBackupCodesDialog() {
         <ResponsiveDialogTrigger render={<Button variant="outline" />}>
           Generate new Backup Codes
         </ResponsiveDialogTrigger>
-        <ResponsiveDialogContent className="sm:max-w-lg">
+        <ResponsiveDialogContent className="sm:max-w-lg" showCloseButton={!isBusy}>
           <ResponsiveDialogHeader>
             <ResponsiveDialogTitle>
               {codes ? "Save your new Backup Codes" : "Generate new Backup Codes"}
@@ -579,13 +600,19 @@ function RegenerateBackupCodesDialog() {
                               setFormError(null);
                               field.handleChange(event.target.value);
                             }}
+                            aria-invalid={field.state.meta.errors.length > 0}
                           />
                           <FieldError errors={field.state.meta.errors} />
                         </Field>
                       )}
                     </form.Field>
                     <ResponsiveDialogFooter>
-                      <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={isSubmitting}
+                        onClick={() => setOpen(false)}
+                      >
                         Cancel
                       </Button>
                       <Button type="submit" loading={isSubmitting} disabled={isSubmitting}>
@@ -659,11 +686,14 @@ function DisableTwoFactorDialog() {
       }
     },
   });
+  const isBusy = useStore(form.store, (state) => state.isSubmitting);
 
   return (
     <ResponsiveDialog
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(nextOpen) => {
+        if (nextOpen || !isBusy) setOpen(nextOpen);
+      }}
       onOpenChangeComplete={(nextOpen) => {
         const shouldRefresh = shouldRefreshTwoFactorStatusAfterClose(
           nextOpen,
@@ -680,7 +710,7 @@ function DisableTwoFactorDialog() {
       <ResponsiveDialogTrigger render={<Button variant="destructive" />}>
         Disable
       </ResponsiveDialogTrigger>
-      <ResponsiveDialogContent>
+      <ResponsiveDialogContent showCloseButton={!isBusy}>
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>Disable Two-Factor Authentication?</ResponsiveDialogTitle>
           <ResponsiveDialogDescription>
@@ -719,13 +749,19 @@ function DisableTwoFactorDialog() {
                           setFormError(null);
                           field.handleChange(event.target.value);
                         }}
+                        aria-invalid={field.state.meta.errors.length > 0}
                       />
                       <FieldError errors={field.state.meta.errors} />
                     </Field>
                   )}
                 </form.Field>
                 <ResponsiveDialogFooter>
-                  <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isSubmitting}
+                    onClick={() => setOpen(false)}
+                  >
                     Cancel
                   </Button>
                   <Button

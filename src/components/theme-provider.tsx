@@ -21,7 +21,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
     if (!isMounted.current) {
       isMounted.current = true;
-      selectedTheme = readStoredTheme(window.localStorage);
+      selectedTheme = readStoredTheme(() => window.localStorage);
       if (selectedTheme !== theme) setThemeState(selectedTheme);
     }
 
@@ -34,7 +34,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, [theme]);
 
   const setTheme = (nextTheme: Theme) => {
-    writeStoredTheme(window.localStorage, nextTheme);
+    writeStoredTheme(() => window.localStorage, nextTheme);
     applyTheme(nextTheme, window.matchMedia(systemThemeQuery).matches);
     setThemeState(nextTheme);
   };

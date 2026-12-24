@@ -710,7 +710,7 @@ describe("auth-policy", () => {
       expect(getPostLoginRedirect()).toBe("/profile");
       expect(getPostSignupDestination("Alice+Demo@example.com")).toEqual({
         to: "/verify-email",
-        search: { email: "alice+demo@example.com" },
+        search: { email: "alice+demo@example.com", codeSent: true },
       });
       expect(getPostVerificationRedirect()).toBe("/profile");
       expect(getPostPasswordResetRedirect()).toBe("/login");

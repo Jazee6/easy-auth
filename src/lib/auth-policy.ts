@@ -395,15 +395,15 @@ export const INVALID_PROFILE = {
   message: "Invalid profile",
 } as const;
 
+function isUntrimmed(value: unknown): boolean {
+  return typeof value === "string" && value !== value.trim();
+}
+
 /**
  * Server-side counterpart of profileSchema for the Better Auth endpoints that
  * write `name` / `image`. Sign-up never accepts an image: the UI does not send one.
  * Returns the first validation message, or null when the body is acceptable.
  */
-function isUntrimmed(value: unknown): boolean {
-  return typeof value === "string" && value !== value.trim();
-}
-
 export function getProfileWriteError(
   path: string | undefined,
   body: Record<string, unknown> | undefined,
@@ -565,14 +565,16 @@ function getAuthErrorCode(error: unknown): string {
 
 export interface LoginFailureResolution {
   message: string;
-  destination: ReturnType<typeof getPostSignupDestination> | null;
+  destination: VerifyEmailDestination | null;
 }
 
 export function getLoginFailureResolution(error: unknown, email: string): LoginFailureResolution {
   return {
     message: translateAuthError(error, "login"),
     destination:
-      getAuthErrorCode(error) === "EMAIL_NOT_VERIFIED" ? getPostSignupDestination(email) : null,
+      getAuthErrorCode(error) === "EMAIL_NOT_VERIFIED"
+        ? { to: "/verify-email", search: { email: normalizeEmail(email) } }
+        : null,
   };
 }
 
@@ -678,13 +680,16 @@ export function getPostLoginRedirect(): string {
   return "/profile";
 }
 
-export function getPostSignupDestination(email: string): {
+export interface VerifyEmailDestination {
   to: "/verify-email";
-  search: { email: string };
-} {
+  /** `codeSent` is set only when the step before has just emailed a code. */
+  search: { email: string; codeSent?: true };
+}
+
+export function getPostSignupDestination(email: string): VerifyEmailDestination {
   return {
     to: "/verify-email",
-    search: { email: normalizeEmail(email) },
+    search: { email: normalizeEmail(email), codeSent: true },
   };
 }
 

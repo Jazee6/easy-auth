@@ -84,10 +84,14 @@ export function getOAuthContinuationPayload(
   return options ?? { postLogin: true };
 }
 
-export function getPendingOAuthVerificationUrl(search: string, email: string): string | null {
+export function getPendingOAuthVerificationUrl(
+  search: string,
+  { email, codeSent = false }: { email: string; codeSent?: boolean },
+): string | null {
   const query = new URLSearchParams(search);
   if (!query.has("sig") || !query.has("client_id")) return null;
   query.set("email", email.trim().toLowerCase());
+  if (codeSent) query.set("codeSent", "true");
   return `/verify-email?${query.toString()}`;
 }
 
@@ -213,13 +217,16 @@ export function getOAuthManagementActionError(
   return oauthManagementActionErrors[action];
 }
 
+// Matches the Native messages of validateOAuthRedirectUris.
+const nativeRedirectError = /native (?:clients|https redirects|http redirects|private-use)/;
+
 export function translateOAuthManagementError(error: unknown): string {
   const text = getErrorMatchText(error);
   if (text.includes(POST_LOGOUT_ERROR_PREFIX.toLowerCase()) || text.includes("post_logout")) {
     if (text.includes("web clients require https")) {
       return "Web clients require HTTPS post-logout redirect URIs on non-loopback hosts.";
     }
-    if (text.includes("native") || text.includes("private-use")) {
+    if (nativeRedirectError.test(text)) {
       return "Use a claimed HTTPS URI, exact loopback URI, or authority-free reverse-domain URI for Native post-logout redirects.";
     }
     return "Enter valid exact post-logout redirect URIs for the selected application type.";
@@ -227,7 +234,7 @@ export function translateOAuthManagementError(error: unknown): string {
   if (text.includes("web clients require https")) {
     return "Web clients require HTTPS redirect URIs on non-loopback hosts.";
   }
-  if (text.includes("native clients") || text.includes("private-use redirect")) {
+  if (nativeRedirectError.test(text)) {
     return "Use a claimed HTTPS URI, exact loopback URI, or authority-free reverse-domain URI for Native clients.";
   }
   if (text.includes("redirect") || text.includes("invalid_redirect_uri")) {

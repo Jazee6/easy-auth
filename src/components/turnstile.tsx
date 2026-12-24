@@ -14,7 +14,7 @@ interface TurnstileApi {
       size?: "normal" | "compact" | "flexible";
       callback?: (token: string) => void;
       "expired-callback"?: () => void;
-      "error-callback"?: (errorCode?: string) => void;
+      "error-callback"?: (errorCode?: string) => boolean | void;
       "timeout-callback"?: () => void;
     },
   ) => string;
@@ -47,11 +47,14 @@ function loadTurnstileScript(): Promise<void> {
         resolve();
       } else {
         scriptPromise = undefined;
+        document.getElementById(TURNSTILE_SCRIPT_ID)?.remove();
         reject(new Error("Cloudflare Turnstile did not initialize"));
       }
     };
     const handleError = () => {
+      // Drop the failed element so the next attempt requests the script again.
       scriptPromise = undefined;
+      document.getElementById(TURNSTILE_SCRIPT_ID)?.remove();
       reject(new Error("Cloudflare Turnstile script failed to load"));
     };
 
@@ -125,18 +128,14 @@ export const Turnstile = React.forwardRef<TurnstileRef, TurnstileProps>(function
           action,
           size: "flexible",
           callback: (token) => callbacksRef.current.onSuccess(token),
-          "expired-callback": () => {
-            callbacksRef.current.onExpire?.();
-            resetWidget();
-          },
+          // Turnstile refreshes and retries by itself. Resetting here as well would
+          // restart a failing widget immediately, over and over.
+          "expired-callback": () => callbacksRef.current.onExpire?.(),
           "error-callback": (errorCode) => {
             callbacksRef.current.onError?.(errorCode);
-            resetWidget();
+            return true;
           },
-          "timeout-callback": () => {
-            callbacksRef.current.onError?.(new Error("Cloudflare Turnstile timed out"));
-            resetWidget();
-          },
+          "timeout-callback": () => callbacksRef.current.onExpire?.(),
         });
       })
       .catch((error) => {

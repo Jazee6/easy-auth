@@ -1,8 +1,8 @@
-import { useNavigate } from "@tanstack/react-router";
 import { ChevronsUpDown, LogOut } from "lucide-react";
 
-import { authClient } from "@/lib/auth-client";
-import { getInitials, getPostLogoutRedirect } from "@/lib/auth-policy";
+import { accountSecurityError } from "@/lib/account-security";
+import { authClient, redirectAfterLogout } from "@/lib/auth-client";
+import { getInitials } from "@/lib/auth-policy";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -16,6 +16,17 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { toast } from "@/components/ui/toast";
+
+const LOGOUT_ERROR = "Unable to sign out. Try again.";
+
+function showLogoutError(error: unknown) {
+  toast.add({
+    title: "Still signed in",
+    description: accountSecurityError(error, LOGOUT_ERROR),
+    type: "error",
+  });
+}
 
 export function NavUser({
   user,
@@ -27,11 +38,18 @@ export function NavUser({
   };
 }) {
   const { isMobile } = useSidebar();
-  const navigate = useNavigate();
 
   const handleLogout = async () => {
-    await authClient.signOut();
-    await navigate({ to: getPostLogoutRedirect() });
+    try {
+      const result = await authClient.signOut();
+      if (result.error) {
+        showLogoutError(result.error);
+        return;
+      }
+      redirectAfterLogout();
+    } catch (error) {
+      showLogoutError(error);
+    }
   };
 
   const initials = getInitials(user.name);
@@ -44,7 +62,7 @@ export function NavUser({
             render={
               <SidebarMenuButton
                 size="lg"
-                className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+                className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground"
               />
             }
           >
@@ -59,7 +77,7 @@ export function NavUser({
             <ChevronsUpDown className="ml-auto size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
+            className="w-(--anchor-width) min-w-56 rounded-lg"
             side={isMobile ? "bottom" : "right"}
             align="end"
             sideOffset={4}
