@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { PageSkeleton } from "@/components/page-skeleton";
 import { SignInMethods } from "@/components/sign-in-methods";
 import { fetchAccountSignInMethods } from "@/lib/auth-server";
 import { isExternalIdentityProvider } from "@/lib/auth-policy";
@@ -24,6 +25,7 @@ export const Route = createFileRoute("/_account/sign-in-methods")({
   },
   head: () => privatePageHead("Sign-in methods"),
   loader: () => fetchAccountSignInMethods(),
+  pendingComponent: PageSkeleton,
   component: SignInMethodsPage,
 });
 

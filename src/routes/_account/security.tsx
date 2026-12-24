@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { PageSkeleton } from "@/components/page-skeleton";
 import { AccountSecurity } from "@/components/account-security";
 import { fetchAccountSessions, fetchTwoFactorStatus } from "@/lib/auth-server";
 import { privatePageHead } from "@/lib/page-metadata";
@@ -16,6 +17,7 @@ export const Route = createFileRoute("/_account/security")({
     ]);
     return { twoFactorStatus, sessions };
   },
+  pendingComponent: PageSkeleton,
   component: SecurityPage,
 });
 

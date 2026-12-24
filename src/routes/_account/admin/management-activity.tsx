@@ -1,5 +1,6 @@
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
 
+import { PageSkeleton } from "@/components/page-skeleton";
 import { ManagementActivity } from "@/components/management-activity";
 import { listManagementActivity } from "@/lib/oauth-server";
 import { privatePageHead } from "@/lib/page-metadata";
@@ -12,6 +13,7 @@ export const Route = createFileRoute("/_account/admin/management-activity")({
   validateSearch: (search: Record<string, unknown>) => ({ page: normalizePageNumber(search.page) }),
   loaderDeps: ({ search }) => search,
   loader: ({ deps }) => listManagementActivity({ data: deps }),
+  pendingComponent: PageSkeleton,
   component: ManagementActivityPage,
 });
 

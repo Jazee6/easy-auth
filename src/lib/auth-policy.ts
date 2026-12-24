@@ -36,10 +36,6 @@ export const verifyEmailFormSchema = v.object({
   otp: otpSchema,
 });
 
-export const passwordResetRequestSchema = v.object({
-  email: emailSchema,
-});
-
 export const passwordResetCompletionSchema = v.pipe(
   v.object({
     email: emailSchema,
@@ -56,14 +52,6 @@ export const passwordResetCompletionSchema = v.pipe(
     ["confirmPassword"],
   ),
 );
-
-export function getPasswordConfirmationError(
-  password: string,
-  confirmPassword: string,
-): string | undefined {
-  if (!confirmPassword || password.startsWith(confirmPassword)) return undefined;
-  return "Passwords do not match";
-}
 
 export const passwordResetPolicy = {
   revokeSessions: true,
@@ -430,14 +418,6 @@ export function getProfileWriteError(
 
   return null;
 }
-
-export type CredentialsInput = v.InferInput<typeof credentialsSchema>;
-export type LoginInput = CredentialsInput;
-export type SignupInput = CredentialsInput;
-export type ProfileInput = v.InferInput<typeof profileSchema>;
-export type VerifyEmailFormInput = v.InferInput<typeof verifyEmailFormSchema>;
-export type PasswordResetRequestInput = v.InferInput<typeof passwordResetRequestSchema>;
-export type PasswordResetCompletionInput = v.InferInput<typeof passwordResetCompletionSchema>;
 
 export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();

@@ -1,3 +1,10 @@
+import {
+  landingHtmlLang,
+  landingLocales,
+  landingPaths,
+  type LandingLocale,
+} from "./landing-locale";
+
 /**
  * Copy for the product landing page. Every self-hosted instance serves the same
  * page, so its canonical URLs point at the official site to keep search engines
@@ -7,18 +14,7 @@ export const OFFICIAL_SITE_URL = "https://account.vuiki.com";
 export const REPOSITORY_URL = "https://github.com/Jazee6/easy-auth";
 export const LICENSE_URL = "https://www.apache.org/licenses/LICENSE-2.0";
 
-export const landingLocales = ["en", "zh"] as const;
-export type LandingLocale = (typeof landingLocales)[number];
-
-export const landingPaths: Record<LandingLocale, "/" | "/zh"> = { en: "/", zh: "/zh" };
-export const landingHtmlLang: Record<LandingLocale, string> = { en: "en", zh: "zh-CN" };
 export const landingOgLocale: Record<LandingLocale, string> = { en: "en_US", zh: "zh_CN" };
-
-export function getLandingLocale(pathname: string): LandingLocale | null {
-  if (pathname === "/" || pathname === "") return "en";
-  if (pathname === "/zh" || pathname === "/zh/") return "zh";
-  return null;
-}
 
 export type FeatureIcon = "key" | "shield" | "link" | "server" | "monitor" | "users";
 

@@ -2,11 +2,11 @@ import { describe, expect, test } from "bun:test";
 
 import {
   buildLandingJsonLd,
-  getLandingLocale,
   landingContent,
   landingPageHead,
   serializeJsonLd,
 } from "./landing-content";
+import { getLandingLocale } from "./landing-locale";
 
 describe("landing page metadata", () => {
   test("points canonical and hreflang links at the official site for every instance", () => {

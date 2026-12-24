@@ -36,11 +36,9 @@ import {
   OFFICIAL_SITE_URL,
   REPOSITORY_URL,
   landingContent,
-  landingHtmlLang,
-  landingPaths,
   type FeatureIcon,
-  type LandingLocale,
 } from "@/lib/landing-content";
+import { landingHtmlLang, landingPaths, type LandingLocale } from "@/lib/landing-locale";
 import { cn } from "@/lib/utils";
 
 const featureIcons: Record<FeatureIcon, typeof KeyRoundIcon> = {

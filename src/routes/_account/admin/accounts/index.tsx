@@ -1,5 +1,6 @@
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
 
+import { PageSkeleton } from "@/components/page-skeleton";
 import { Accounts } from "@/components/accounts";
 import { normalizeAccountListSearch } from "@/lib/admin-accounts";
 import { listAccounts } from "@/lib/admin-server";
@@ -14,6 +15,7 @@ export const Route = createFileRoute("/_account/admin/accounts/")({
   validateSearch: normalizeAccountListSearch,
   loaderDeps: ({ search }) => search,
   loader: ({ deps }) => listAccounts({ data: deps }),
+  pendingComponent: PageSkeleton,
   component: AccountsPage,
 });
 

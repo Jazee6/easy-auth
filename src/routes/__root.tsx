@@ -16,7 +16,7 @@ import { RouteError } from "@/components/route-error";
 import { RouteProgress } from "@/components/route-progress";
 import { ThemeProvider } from "@/components/theme-provider";
 import { buttonVariants } from "@/components/ui/button";
-import { getLandingLocale, landingHtmlLang } from "@/lib/landing-content";
+import { getLandingLocale, landingHtmlLang } from "@/lib/landing-locale";
 import { themeBootstrapScript } from "@/lib/theme";
 import {
   Empty,

@@ -1,5 +1,6 @@
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
 
+import { PageSkeleton } from "@/components/page-skeleton";
 import { SecurityActivity } from "@/components/security-activity";
 import { normalizeSecurityActivitySearch } from "@/lib/admin-security";
 import { listSecurityActivity } from "@/lib/admin-server";
@@ -14,6 +15,7 @@ export const Route = createFileRoute("/_account/admin/security-activity/")({
   validateSearch: normalizeSecurityActivitySearch,
   loaderDeps: ({ search }) => search,
   loader: ({ deps }) => listSecurityActivity({ data: deps }),
+  pendingComponent: PageSkeleton,
   component: SecurityActivityPage,
 });
 

@@ -202,6 +202,19 @@ describe("OAuth management policy", () => {
     expect(getOAuthContinuationPayload({ created: true })).toEqual({ created: true });
   });
 
+  test("explains rejected Native redirect URIs instead of the generic hint", () => {
+    for (const uri of [
+      "https://localhost/callback",
+      "http://app.example/callback",
+      "myapp://callback",
+    ]) {
+      const error = new Error(validateOAuthRedirectUris([uri], "native") ?? "");
+      expect(translateOAuthManagementError(error)).toBe(
+        "Use a claimed HTTPS URI, exact loopback URI, or authority-free reverse-domain URI for Native clients.",
+      );
+    }
+  });
+
   test("preserves the signed authorization query through email verification", () => {
     const result = getPendingOAuthVerificationUrl(
       "?client_id=client-1&state=state-1&sig=signed&ba_param=client_id",

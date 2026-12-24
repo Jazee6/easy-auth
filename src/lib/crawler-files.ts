@@ -1,4 +1,5 @@
-import { OFFICIAL_SITE_URL, landingPaths } from "./landing-content";
+import { OFFICIAL_SITE_URL } from "./landing-content";
+import { landingPaths } from "./landing-locale";
 
 /** Pages that opt into indexing through publicPageHead or landingPageHead. */
 const indexablePaths = ["/login", "/signup", "/privacy", "/terms"] as const;

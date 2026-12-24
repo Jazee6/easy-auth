@@ -7,8 +7,7 @@ import * as v from "valibot";
  * set, including the signed logout confirmation state.
  */
 
-export const logoutSteps = ["confirm", "signed-out", "error"] as const;
-export type LogoutStep = (typeof logoutSteps)[number];
+const logoutSteps = ["confirm", "signed-out", "error"] as const;
 
 export const logoutSearchSchema = v.object({
   step: v.optional(v.picklist(logoutSteps), "error"),

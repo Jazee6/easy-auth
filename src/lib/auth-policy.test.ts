@@ -14,7 +14,6 @@ import {
   getExternalIdentitySignInOptions,
   getInitials,
   getLoginFailureResolution,
-  getPasswordConfirmationError,
   getPostLoginRedirect,
   getPasswordResetRequestSuccessMessage,
   getPostLogoutRedirect,
@@ -27,7 +26,6 @@ import {
   otpSchema,
   passwordResetCompletionSchema,
   passwordResetPolicy,
-  passwordResetRequestSchema,
   profileSchema,
   shouldRejectPasswordlessOtpRequest,
   signupSchema,
@@ -114,22 +112,7 @@ describe("auth-policy", () => {
   });
 
   describe("password reset validation and policy", () => {
-    it("keeps password confirmation tolerant while the confirmation is a prefix", () => {
-      expect(getPasswordConfirmationError("new-password", "")).toBeUndefined();
-      expect(getPasswordConfirmationError("new-password", "new-")).toBeUndefined();
-      expect(getPasswordConfirmationError("new-password", "new-password")).toBeUndefined();
-      expect(getPasswordConfirmationError("new-password", "new-passw0rd")).toBe(
-        "Passwords do not match",
-      );
-      expect(getPasswordConfirmationError("new-password", "new-password-extra")).toBe(
-        "Passwords do not match",
-      );
-    });
-
-    it("accepts a normalized reset request email and a complete matching reset payload", () => {
-      expect(v.safeParse(passwordResetRequestSchema, { email: " User@Example.COM " }).success).toBe(
-        true,
-      );
+    it("accepts a complete matching reset payload", () => {
       expect(
         v.safeParse(passwordResetCompletionSchema, {
           email: "user@example.com",
