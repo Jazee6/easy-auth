@@ -222,7 +222,7 @@ export function AccountDetail({
             <code className="break-all text-sm">{account.accountId}</code>
             <CopyButton
               value={account.accountId}
-              label="User ID"
+              label="Account ID"
               className="self-start sm:self-center"
             />
           </div>

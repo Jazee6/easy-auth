@@ -8,6 +8,10 @@ import { oauthClient, oauthClientAudit, oauthConsent } from "@/db/schema";
 import { auth } from "./auth";
 import { getAuthoritativeSession } from "./authoritative-session";
 import {
+  MANAGEMENT_ACTIVITY_PAGE_SIZE,
+  type OAuthClientActivityListResult,
+} from "./oauth-activity";
+import {
   deleteOAuthClientAtomically,
   revokeApplicationAuthorizationAtomically,
   rotateOAuthClientSecretAtomically,
@@ -26,6 +30,7 @@ import {
   validateOAuthPostLogoutRedirectUris,
   validateOAuthRedirectUris,
 } from "./oauth-policy";
+import { normalizePageNumber } from "./pagination";
 
 const clientIdSchema = v.object({
   clientId: v.pipe(v.string(), v.trim(), v.nonEmpty("Client ID is required")),
@@ -35,6 +40,15 @@ const enabledSchema = v.object({
   clientId: clientIdSchema.entries.clientId,
   disabled: v.boolean(),
 });
+
+const activityColumns = {
+  id: oauthClientAudit.id,
+  clientId: oauthClientAudit.clientId,
+  clientName: oauthClientAudit.clientName,
+  action: oauthClientAudit.action,
+  summary: oauthClientAudit.summary,
+  createdAt: oauthClientAudit.createdAt,
+};
 
 async function requireSession() {
   const headers = getRequestHeaders();
@@ -110,14 +124,7 @@ export const getOAuthClientActivity = createServerFn({ method: "GET" })
     const { session } = await requireAdministrator();
     await findOwnedClient(data.clientId, session.user.id);
     return db
-      .select({
-        id: oauthClientAudit.id,
-        clientId: oauthClientAudit.clientId,
-        clientName: oauthClientAudit.clientName,
-        action: oauthClientAudit.action,
-        summary: oauthClientAudit.summary,
-        createdAt: oauthClientAudit.createdAt,
-      })
+      .select(activityColumns)
       .from(oauthClientAudit)
       .where(
         and(
@@ -292,21 +299,24 @@ export const deleteOAuthClient = createServerFn({ method: "POST" })
     return { deleted: true };
   });
 
-export const listManagementActivity = createServerFn({ method: "GET" }).handler(async () => {
-  const { session } = await requireAdministrator();
-  return db
-    .select({
-      id: oauthClientAudit.id,
-      clientId: oauthClientAudit.clientId,
-      clientName: oauthClientAudit.clientName,
-      action: oauthClientAudit.action,
-      summary: oauthClientAudit.summary,
-      createdAt: oauthClientAudit.createdAt,
-    })
-    .from(oauthClientAudit)
-    .where(eq(oauthClientAudit.ownerUserId, session.user.id))
-    .orderBy(desc(oauthClientAudit.createdAt), desc(oauthClientAudit.id));
-});
+export const listManagementActivity = createServerFn({ method: "GET" })
+  .validator((input: Record<string, unknown>) => ({ page: normalizePageNumber(input.page) }))
+  .handler(async ({ data }): Promise<OAuthClientActivityListResult> => {
+    const { session } = await requireAdministrator();
+    const owned = eq(oauthClientAudit.ownerUserId, session.user.id);
+    const totalPages = Math.ceil(
+      (await db.$count(oauthClientAudit, owned)) / MANAGEMENT_ACTIVITY_PAGE_SIZE,
+    );
+    const page = Math.min(data.page, Math.max(totalPages, 1));
+    const activity = await db
+      .select(activityColumns)
+      .from(oauthClientAudit)
+      .where(owned)
+      .orderBy(desc(oauthClientAudit.createdAt), desc(oauthClientAudit.id))
+      .limit(MANAGEMENT_ACTIVITY_PAGE_SIZE)
+      .offset((page - 1) * MANAGEMENT_ACTIVITY_PAGE_SIZE);
+    return { activity, page, totalPages };
+  });
 
 export const getConsentClient = createServerFn({ method: "GET" })
   .validator((input: unknown) => v.parse(clientIdSchema, input))

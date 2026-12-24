@@ -267,6 +267,7 @@ export function AccountOwnedSessions({ sessions }: { sessions: SelfServiceAccoun
       </div>
       <DataTable
         data={sessions}
+        getRowId={(session) => session.sessionId}
         columns={columns()}
         emptyMessage="No active Sessions"
         emptyDescription="No authenticated browser or device Sessions were found for this Account."

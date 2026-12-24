@@ -187,7 +187,7 @@ export function AppSidebar({
                     isActive={isManagementActivityActive}
                     tooltip="Management activity"
                     render={
-                      <Link to="/admin/management-activity">
+                      <Link to="/admin/management-activity" search={{ page: 1 }}>
                         <Activity className="size-4" />
                         <span>Management activity</span>
                       </Link>

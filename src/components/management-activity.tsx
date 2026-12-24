@@ -2,9 +2,13 @@ import { DataTable, type DataTableColumnDef } from "@/components/data-table";
 import { ActivityCell } from "@/components/oauth-client-activity";
 import { RelativeTime } from "@/components/relative-time";
 import { PageHeader } from "@/components/page-header";
-import type { OAuthClientActivityRecord } from "@/lib/oauth-activity";
+import { PageNavigation } from "@/components/page-navigation";
+import type {
+  OAuthClientActivityListResult,
+  OAuthClientActivityRecord,
+} from "@/lib/oauth-activity";
 
-export function ManagementActivity({ activity }: { activity: OAuthClientActivityRecord[] }) {
+export function ManagementActivity({ result }: { result: OAuthClientActivityListResult }) {
   const columns: DataTableColumnDef<OAuthClientActivityRecord>[] = [
     {
       accessorKey: "createdAt",
@@ -42,7 +46,17 @@ export function ManagementActivity({ activity }: { activity: OAuthClientActivity
         <h2 id="management-activity-list-title" className="text-lg font-semibold tracking-tight">
           Activity
         </h2>
-        <DataTable data={activity} columns={columns} emptyMessage="No management activity yet." />
+        <DataTable
+          data={result.activity}
+          columns={columns}
+          getRowId={(record) => record.id}
+          emptyMessage="No management activity yet."
+        />
+        <PageNavigation
+          page={result.page}
+          totalPages={result.totalPages}
+          linkTo={(page) => ({ to: "/admin/management-activity", search: { page } })}
+        />
       </section>
     </div>
   );

@@ -1,21 +1,16 @@
-import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { getRouteApi, Link, useRouterState } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, ChevronRight, Search, X } from "lucide-react";
 
 import { LocalDateTime } from "@/components/local-date-time";
 import { BanBadge, EmailVerificationBadge, RoleBadge } from "@/components/account-badges";
 import { DataTable, type DataTableColumnDef } from "@/components/data-table";
 import { PageHeader } from "@/components/page-header";
+import { PageNavigation } from "@/components/page-navigation";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-} from "@/components/ui/pagination";
 import {
   Select,
   SelectContent,
@@ -32,24 +27,37 @@ import type {
   AccountSortField,
 } from "@/lib/admin-accounts";
 import { getInitials } from "@/lib/auth-policy";
-import { getPaginationItems } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 
-function SortHeader({
-  field,
-  label,
-  search,
-  onSort,
-}: {
-  field: AccountSortField;
-  label: string;
-  search: AccountListSearch;
-  onSort: (field: AccountSortField) => void;
-}) {
+const accountsRoute = getRouteApi("/_account/admin/accounts/");
+
+const sortColumnIds: Record<AccountSortField, string> = {
+  name: "account",
+  email: "email",
+  createdAt: "createdAt",
+};
+
+function SortHeader({ field, label }: { field: AccountSortField; label: string }) {
+  const search = accountsRoute.useSearch();
+  const navigate = accountsRoute.useNavigate();
   const active = search.sort === field;
   const Icon = active && search.direction === "asc" ? ArrowUp : ArrowDown;
   return (
-    <Button variant="ghost" size="sm" className="-ml-2" onClick={() => onSort(field)}>
+    <Button
+      variant="ghost"
+      size="sm"
+      className="-ml-2"
+      onClick={() =>
+        navigate({
+          search: {
+            ...search,
+            sort: field,
+            direction: active && search.direction === "asc" ? "desc" : "asc",
+            page: 1,
+          },
+        })
+      }
+    >
       {label}
       <Icon className={cn(!active && "opacity-35")} />
     </Button>
@@ -73,6 +81,75 @@ function BanStatus({ account }: { account: AccountListItem }) {
   );
 }
 
+// Declared once so header and cell components keep their identity, and focus, across navigations.
+const columns: DataTableColumnDef<AccountListItem>[] = [
+  {
+    id: "account",
+    header: () => <SortHeader field="name" label="Account" />,
+    cell: ({ row }) => (
+      <div className="flex min-w-44 items-center gap-3">
+        <Avatar>
+          {row.original.image && <AvatarImage src={row.original.image} alt="" />}
+          <AvatarFallback>{getInitials(row.original.name)}</AvatarFallback>
+        </Avatar>
+        <div className="font-medium">{row.original.name}</div>
+      </div>
+    ),
+  },
+  {
+    accessorKey: "email",
+    header: () => <SortHeader field="email" label="Login email" />,
+    cell: ({ row }) => <span className="whitespace-nowrap">{row.original.email}</span>,
+  },
+  {
+    accessorKey: "emailVerified",
+    header: "Email",
+    cell: ({ row }) => <EmailVerificationBadge emailVerified={row.original.emailVerified} />,
+  },
+  {
+    accessorKey: "role",
+    header: "Role",
+    cell: ({ row }) => <RoleBadge role={row.original.role} />,
+  },
+  {
+    accessorKey: "banState",
+    header: "Ban",
+    cell: ({ row }) => <BanStatus account={row.original} />,
+  },
+  {
+    accessorKey: "createdAt",
+    header: () => <SortHeader field="createdAt" label="Created" />,
+    cell: ({ row }) => (
+      <span className="whitespace-nowrap">
+        <LocalDateTime value={row.original.createdAt} />
+      </span>
+    ),
+  },
+  {
+    accessorKey: "updatedAt",
+    header: "Updated",
+    cell: ({ row }) => (
+      <span className="whitespace-nowrap">
+        <LocalDateTime value={row.original.updatedAt} />
+      </span>
+    ),
+  },
+  {
+    id: "actions",
+    header: "",
+    cell: ({ row }) => (
+      <Link
+        to="/admin/accounts/$accountId"
+        params={{ accountId: row.original.accountId }}
+        aria-label={`View ${row.original.name}`}
+        className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+      >
+        <ChevronRight />
+      </Link>
+    ),
+  },
+];
+
 export function Accounts({
   result,
   search,
@@ -80,87 +157,12 @@ export function Accounts({
   result: AccountListResult;
   search: AccountListSearch;
 }) {
-  const navigate = useNavigate({ from: "/admin/accounts/" });
+  const navigate = accountsRoute.useNavigate();
   const searching = useRouterState({ select: (state) => state.isLoading });
   const updateSearch = (change: Partial<AccountListSearch>) =>
     navigate({ search: { ...search, ...change, page: change.page ?? 1 } });
   const clearFilters = () =>
     navigate({ search: { q: "", sort: search.sort, direction: search.direction, page: 1 } });
-  const onSort = (field: AccountSortField) => {
-    const direction = search.sort === field && search.direction === "asc" ? "desc" : "asc";
-    updateSearch({ sort: field, direction });
-  };
-  const columns: DataTableColumnDef<AccountListItem>[] = [
-    {
-      id: "account",
-      header: () => <SortHeader field="name" label="Account" search={search} onSort={onSort} />,
-      cell: ({ row }) => (
-        <div className="flex min-w-44 items-center gap-3">
-          <Avatar>
-            {row.original.image && <AvatarImage src={row.original.image} alt="" />}
-            <AvatarFallback>{getInitials(row.original.name)}</AvatarFallback>
-          </Avatar>
-          <div className="font-medium">{row.original.name}</div>
-        </div>
-      ),
-    },
-    {
-      accessorKey: "email",
-      header: () => (
-        <SortHeader field="email" label="Login email" search={search} onSort={onSort} />
-      ),
-      cell: ({ row }) => <span className="whitespace-nowrap">{row.original.email}</span>,
-    },
-    {
-      accessorKey: "emailVerified",
-      header: "Email",
-      cell: ({ row }) => <EmailVerificationBadge emailVerified={row.original.emailVerified} />,
-    },
-    {
-      accessorKey: "role",
-      header: "Role",
-      cell: ({ row }) => <RoleBadge role={row.original.role} />,
-    },
-    {
-      accessorKey: "banState",
-      header: "Ban",
-      cell: ({ row }) => <BanStatus account={row.original} />,
-    },
-    {
-      accessorKey: "createdAt",
-      header: () => (
-        <SortHeader field="createdAt" label="Created" search={search} onSort={onSort} />
-      ),
-      cell: ({ row }) => (
-        <span className="whitespace-nowrap">
-          <LocalDateTime value={row.original.createdAt} />
-        </span>
-      ),
-    },
-    {
-      accessorKey: "updatedAt",
-      header: "Updated",
-      cell: ({ row }) => (
-        <span className="whitespace-nowrap">
-          <LocalDateTime value={row.original.updatedAt} />
-        </span>
-      ),
-    },
-    {
-      id: "actions",
-      header: "",
-      cell: ({ row }) => (
-        <Link
-          to="/admin/accounts/$accountId"
-          params={{ accountId: row.original.accountId }}
-          aria-label={`View ${row.original.name}`}
-          className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
-        >
-          <ChevronRight />
-        </Link>
-      ),
-    },
-  ];
 
   return (
     <div className="w-full max-w-7xl flex flex-col gap-6">
@@ -251,64 +253,18 @@ export function Accounts({
 
       <DataTable
         data={result.accounts}
+        getRowId={(account) => account.accountId}
+        sorted={{ columnId: sortColumnIds[search.sort], direction: search.direction }}
         columns={columns}
         emptyMessage="No Accounts found."
         emptyDescription="No Accounts match the current search and filters."
       />
 
-      {result.totalPages > 1 && (
-        <Pagination>
-          <PaginationContent>
-            <PaginationItem>
-              <Link
-                to="/admin/accounts"
-                search={{ ...search, page: Math.max(1, result.page - 1) }}
-                aria-disabled={result.page === 1}
-                className={cn(
-                  buttonVariants({ variant: "ghost" }),
-                  result.page === 1 && "pointer-events-none opacity-50",
-                )}
-              >
-                Previous
-              </Link>
-            </PaginationItem>
-            {getPaginationItems(result.page, result.totalPages).map((item) =>
-              typeof item === "number" ? (
-                <PaginationItem key={item}>
-                  <Link
-                    to="/admin/accounts"
-                    search={{ ...search, page: item }}
-                    aria-current={item === result.page ? "page" : undefined}
-                    className={buttonVariants({
-                      variant: item === result.page ? "outline" : "ghost",
-                      size: "icon",
-                    })}
-                  >
-                    {item}
-                  </Link>
-                </PaginationItem>
-              ) : (
-                <PaginationItem key={item}>
-                  <PaginationEllipsis />
-                </PaginationItem>
-              ),
-            )}
-            <PaginationItem>
-              <Link
-                to="/admin/accounts"
-                search={{ ...search, page: Math.min(result.totalPages, result.page + 1) }}
-                aria-disabled={result.page === result.totalPages}
-                className={cn(
-                  buttonVariants({ variant: "ghost" }),
-                  result.page === result.totalPages && "pointer-events-none opacity-50",
-                )}
-              >
-                Next
-              </Link>
-            </PaginationItem>
-          </PaginationContent>
-        </Pagination>
-      )}
+      <PageNavigation
+        page={result.page}
+        totalPages={result.totalPages}
+        linkTo={(page) => ({ to: "/admin/accounts", search: { ...search, page } })}
+      />
     </div>
   );
 }

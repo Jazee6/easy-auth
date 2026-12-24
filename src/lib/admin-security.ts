@@ -127,8 +127,10 @@ export const SECURITY_ACTIVITY_PAGE_SIZE = 20;
 export interface SecurityActivitySearch {
   q: string;
   action?: SecurityActivityAction;
-  start?: string;
-  end?: string;
+  /** Inclusive lower bound in epoch milliseconds, picked in the viewer's time zone. */
+  start?: number;
+  /** Exclusive upper bound in epoch milliseconds. */
+  end?: number;
   page: number;
 }
 
@@ -198,42 +200,30 @@ const securityActivityColumns = `id AS activity_id,
   details,
   created_at`;
 
-// Invalid dates fall back to "no filter", like every other Security activity search parameter.
-function validDateOnly(value: unknown): string | undefined {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
-  const [year, month, day] = value.split("-").map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  if (
-    date.getUTCFullYear() !== year ||
-    date.getUTCMonth() !== month - 1 ||
-    date.getUTCDate() !== day
-  ) {
-    return undefined;
-  }
-  return value;
+// Invalid bounds fall back to "no filter", like every other Security activity search parameter.
+function validTimestamp(value: unknown): number | undefined {
+  // Date only represents timestamps within ±8.64e15 ms.
+  return Number.isSafeInteger(value) && Math.abs(value as number) <= 8.64e15
+    ? (value as number)
+    : undefined;
 }
 
 export function normalizeSecurityActivitySearch(
   input: Record<string, unknown>,
 ): SecurityActivitySearch {
   const action = SECURITY_ACTIVITY_ACTIONS.find((value) => value === input.action);
-  let start = validDateOnly(input.start);
-  let end = validDateOnly(input.end);
-  if (start && end && start > end) [start, end] = [end, start];
+  let start = validTimestamp(input.start);
+  let end = validTimestamp(input.end);
+  if (start !== undefined && end !== undefined && start > end) [start, end] = [end, start];
   const page = normalizePageNumber(input.page);
 
   return {
     q: typeof input.q === "string" ? input.q.trim() : "",
     ...(action ? { action } : {}),
-    ...(start ? { start } : {}),
-    ...(end ? { end } : {}),
+    ...(start === undefined ? {} : { start }),
+    ...(end === undefined ? {} : { end }),
     page,
   };
-}
-
-function dateStart(value: string): number {
-  const [year, month, day] = value.split("-").map(Number);
-  return Date.UTC(year, month - 1, day);
 }
 
 export async function listGlobalSecurityActivity(
@@ -255,13 +245,13 @@ export async function listGlobalSecurityActivity(
       OR lower(target_email) LIKE ? ESCAPE '\\')`);
     bindings.push(term, term, term, term);
   }
-  if (search.start) {
+  if (search.start !== undefined) {
     conditions.push("created_at >= ?");
-    bindings.push(dateStart(search.start));
+    bindings.push(search.start);
   }
-  if (search.end) {
+  if (search.end !== undefined) {
     conditions.push("created_at < ?");
-    bindings.push(dateStart(search.end) + 86_400_000);
+    bindings.push(search.end);
   }
 
   const where = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";

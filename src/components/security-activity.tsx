@@ -1,20 +1,16 @@
-import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { CalendarRange, Search, X } from "lucide-react";
 import { useState } from "react";
 import type { DateRange } from "react-day-picker";
 
+import { LocalDateTime } from "@/components/local-date-time";
 import { PageHeader } from "@/components/page-header";
+import { PageNavigation } from "@/components/page-navigation";
 import { SecurityActivityTable } from "@/components/security-activity-table";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-} from "@/components/ui/pagination";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Select,
@@ -24,32 +20,30 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
-import type {
-  SecurityActivityAction,
-  SecurityActivityListResult,
-  SecurityActivitySearch,
+import {
+  SECURITY_ACTIVITY_ACTION_LABELS,
+  SECURITY_ACTIVITY_ACTIONS,
+  type SecurityActivityAction,
+  type SecurityActivityListResult,
+  type SecurityActivitySearch,
 } from "@/lib/admin-security";
-import { getPaginationItems } from "@/lib/pagination";
-import { cn } from "@/lib/utils";
 
-const actionOptions: Array<{ value: SecurityActivityAction; label: string }> = [
-  { value: "ban", label: "Ban" },
-  { value: "unban", label: "Unban" },
-  { value: "revoke-session", label: "Revoke Session" },
-  { value: "revoke-all-sessions", label: "Revoke all Sessions" },
-];
-
-function dateFromSearch(value?: string): Date | undefined {
-  if (!value) return undefined;
-  const [year, month, day] = value.split("-").map(Number);
-  return new Date(year, month - 1, day);
+interface TimeRange {
+  start?: number;
+  end?: number;
 }
 
-function searchDate(value?: Date): string | undefined {
-  if (!value) return undefined;
-  const month = String(value.getMonth() + 1).padStart(2, "0");
-  const day = String(value.getDate()).padStart(2, "0");
-  return `${value.getFullYear()}-${month}-${day}`;
+/** Calendar days are picked in the viewer's time zone; the end bound is the next midnight. */
+function rangeToSearch(range?: DateRange): TimeRange {
+  const { from, to } = range ?? {};
+  return {
+    start: from && new Date(from.getFullYear(), from.getMonth(), from.getDate()).getTime(),
+    end: to && new Date(to.getFullYear(), to.getMonth(), to.getDate() + 1).getTime(),
+  };
+}
+
+function RangeBound({ value }: { value?: number }) {
+  return value === undefined ? "Any" : <LocalDateTime value={value} format="date" />;
 }
 
 function DateRangeFilter({
@@ -57,16 +51,17 @@ function DateRangeFilter({
   end,
   onApply,
 }: {
-  start?: string;
-  end?: string;
-  onApply: (range: { start?: string; end?: string }) => void;
+  start?: number;
+  end?: number;
+  onApply: (range: TimeRange) => void;
 }) {
+  // The end bound is exclusive, so the day to show is the one just before it.
+  const lastIncluded = end === undefined ? undefined : end - 1;
   const [open, setOpen] = useState(false);
   const [range, setRange] = useState<DateRange | undefined>({
-    from: dateFromSearch(start),
-    to: dateFromSearch(end),
+    from: start === undefined ? undefined : new Date(start),
+    to: lastIncluded === undefined ? undefined : new Date(lastIncluded),
   });
-  const label = start || end ? `${start ?? "Any"} – ${end ?? "Any"}` : "Any date";
 
   return (
     <Field className="w-full lg:w-auto">
@@ -77,7 +72,13 @@ function DateRangeFilter({
           render={
             <Button variant="outline" className="w-full justify-start font-normal lg:w-64">
               <CalendarRange />
-              {label}
+              {start === undefined && end === undefined ? (
+                "Any date"
+              ) : (
+                <span>
+                  <RangeBound value={start} /> – <RangeBound value={lastIncluded} />
+                </span>
+              )}
             </Button>
           }
         />
@@ -104,7 +105,7 @@ function DateRangeFilter({
             <Button
               size="sm"
               onClick={() => {
-                onApply({ start: searchDate(range?.from), end: searchDate(range?.to) });
+                onApply(rangeToSearch(range));
                 setOpen(false);
               }}
             >
@@ -176,9 +177,9 @@ export function SecurityActivity({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All actions</SelectItem>
-              {actionOptions.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
+              {SECURITY_ACTIVITY_ACTIONS.map((action) => (
+                <SelectItem key={action} value={action}>
+                  {SECURITY_ACTIVITY_ACTION_LABELS[action]}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -202,7 +203,7 @@ export function SecurityActivity({
           Search
         </Button>
 
-        {(search.q || search.action || search.start || search.end) && (
+        {(search.q || search.action || search.start !== undefined || search.end !== undefined) && (
           <Button variant="ghost" onClick={clearFilters} className="w-full lg:w-auto">
             <X />
             Clear
@@ -215,59 +216,11 @@ export function SecurityActivity({
       </p>
       <SecurityActivityTable activity={result.activity} global />
 
-      {result.totalPages > 1 && (
-        <Pagination>
-          <PaginationContent>
-            <PaginationItem>
-              <Link
-                to="/admin/security-activity"
-                search={{ ...search, page: Math.max(1, result.page - 1) }}
-                aria-disabled={result.page === 1}
-                className={cn(
-                  buttonVariants({ variant: "ghost" }),
-                  result.page === 1 && "pointer-events-none opacity-50",
-                )}
-              >
-                Previous
-              </Link>
-            </PaginationItem>
-            {getPaginationItems(result.page, result.totalPages).map((item) =>
-              typeof item === "number" ? (
-                <PaginationItem key={item}>
-                  <Link
-                    to="/admin/security-activity"
-                    search={{ ...search, page: item }}
-                    aria-current={item === result.page ? "page" : undefined}
-                    className={buttonVariants({
-                      variant: item === result.page ? "outline" : "ghost",
-                      size: "icon",
-                    })}
-                  >
-                    {item}
-                  </Link>
-                </PaginationItem>
-              ) : (
-                <PaginationItem key={item}>
-                  <PaginationEllipsis />
-                </PaginationItem>
-              ),
-            )}
-            <PaginationItem>
-              <Link
-                to="/admin/security-activity"
-                search={{ ...search, page: Math.min(result.totalPages, result.page + 1) }}
-                aria-disabled={result.page === result.totalPages}
-                className={cn(
-                  buttonVariants({ variant: "ghost" }),
-                  result.page === result.totalPages && "pointer-events-none opacity-50",
-                )}
-              >
-                Next
-              </Link>
-            </PaginationItem>
-          </PaginationContent>
-        </Pagination>
-      )}
+      <PageNavigation
+        page={result.page}
+        totalPages={result.totalPages}
+        linkTo={(page) => ({ to: "/admin/security-activity", search: { ...search, page } })}
+      />
     </div>
   );
 }

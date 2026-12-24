@@ -68,6 +68,7 @@ export function OAuthClients({ clients }: { clients: OAuthClientListItem[] }) {
       />
       <DataTable
         data={clients}
+        getRowId={(client) => client.clientId}
         columns={columns}
         emptyMessage="No OAuth clients registered."
         emptyDescription="Register a client to let a trusted application request authorization."

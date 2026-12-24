@@ -19,15 +19,21 @@ const stickyActionsClasses = "sticky right-0 z-10 bg-background";
 export function DataTable<TData extends RowData>({
   data,
   columns,
+  getRowId,
+  sorted,
   emptyMessage = "No results.",
   emptyDescription,
 }: {
   data: TData[];
   columns: DataTableColumnDef<TData>[];
+  /** Keeps row state, such as an open dialog, attached to its record when rows shift. */
+  getRowId: (row: TData) => string;
+  /** The column the server sorted by, announced through aria-sort. */
+  sorted?: { columnId: string; direction: "asc" | "desc" };
   emptyMessage?: string;
   emptyDescription?: string;
 }) {
-  const table = useTable({ data, columns, features });
+  const table = useTable({ data, columns, features, getRowId });
   return (
     <div className="rounded-md border">
       <div className="overflow-x-auto">
@@ -38,6 +44,13 @@ export function DataTable<TData extends RowData>({
                 {group.headers.map((header) => (
                   <th
                     key={header.id}
+                    aria-sort={
+                      sorted?.columnId === header.column.id
+                        ? sorted.direction === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : undefined
+                    }
                     className={cn(
                       "px-4 py-2 align-middle font-medium",
                       header.column.id === "actions" && cn("px-2", stickyActionsClasses),

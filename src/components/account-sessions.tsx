@@ -268,6 +268,7 @@ export function AccountSessions({
       )}
       <DataTable
         data={sessions}
+        getRowId={(session) => session.sessionId}
         columns={sessionColumns(accountId, accountName)}
         emptyMessage="No active Sessions"
         emptyDescription="This Standard Account has no active authenticated devices."

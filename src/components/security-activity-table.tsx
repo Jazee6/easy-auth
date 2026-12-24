@@ -139,6 +139,7 @@ export function SecurityActivityTable({
   return (
     <DataTable
       data={activity}
+      getRowId={(item) => item.activityId}
       columns={activityColumns(global)}
       emptyMessage="No Security activity"
       emptyDescription="Completed Account security operations will appear here."

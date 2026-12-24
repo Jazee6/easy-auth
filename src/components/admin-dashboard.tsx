@@ -222,7 +222,11 @@ export function AdminDashboard({ dashboard }: { dashboard: AdminDashboardResult 
                   <ArrowRight />
                 </ItemActions>
               </Item>
-              <Item variant="outline" size="sm" render={<Link to="/admin/management-activity" />}>
+              <Item
+                variant="outline"
+                size="sm"
+                render={<Link to="/admin/management-activity" search={{ page: 1 }} />}
+              >
                 <ItemMedia variant="icon">
                   <LayoutDashboard />
                 </ItemMedia>

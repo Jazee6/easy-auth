@@ -89,24 +89,25 @@ describe("global Security activity projection", () => {
       normalizeSecurityActivitySearch({
         q: "  Alice  ",
         action: "ban",
-        start: "2030-01-12",
-        end: "2030-01-10",
+        start: JANUARY_10 + DAY,
+        end: JANUARY_10,
         page: 2,
       }),
     ).toEqual({
       q: "Alice",
       action: "ban",
-      start: "2030-01-10",
-      end: "2030-01-12",
+      start: JANUARY_10,
+      end: JANUARY_10 + DAY,
       page: 2,
     });
     expect(normalizeSecurityActivitySearch({ action: "delete", page: -4 })).toEqual({
       q: "",
       page: 1,
     });
-    expect(
-      normalizeSecurityActivitySearch({ start: "not-a-date", end: "2030-02-30", page: 3 }),
-    ).toEqual({ q: "", page: 3 });
+    expect(normalizeSecurityActivitySearch({ start: "2030-01-10", end: 9e15, page: 3 })).toEqual({
+      q: "",
+      page: 3,
+    });
   });
 
   test("pages newest-first with a deterministic ID tie-breaker and safe snapshots", async () => {
@@ -153,16 +154,18 @@ describe("global Security activity projection", () => {
     expect(literalWildcard.total).toBe(0);
   });
 
-  test("includes both boundary dates and normalizes reversed ranges", async () => {
-    const bothDates = await query({ start: "2030-01-09", end: "2030-01-10" });
-    const sameDay = await query({ start: "2030-01-10", end: "2030-01-10" });
-    const reversed = await query({ start: "2030-01-11", end: "2030-01-10" });
-    const after = await query({ start: "2030-01-11" });
+  test("filters by inclusive start and exclusive end and normalizes reversed ranges", async () => {
+    const bothDates = await query({ start: JANUARY_10 - DAY, end: JANUARY_10 + DAY });
+    const sameDay = await query({ start: JANUARY_10, end: JANUARY_10 + DAY });
+    const reversed = await query({ start: JANUARY_10 + DAY, end: JANUARY_10 });
+    const after = await query({ start: JANUARY_10 + DAY });
+    const before = await query({ end: JANUARY_10 });
 
     expect(bothDates.total).toBe(24);
     expect(sameDay.total).toBe(3);
     expect(reversed.total).toBe(3);
     expect(after.total).toBe(0);
+    expect(before.total).toBe(21);
   });
 
   test("retains immutable snapshots after live Account changes and matches per-Account isolation", async () => {

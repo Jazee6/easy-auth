@@ -70,19 +70,19 @@ export const listAccounts = createServerFn({ method: "GET" })
     return listIdentityDomainAccounts(db.$client, data);
   });
 
+/** Everything the Account page shows, in one request; Administrator security data stays private. */
 export const getAccount = createServerFn({ method: "GET" })
   .validator((input: unknown) => v.parse(accountIdSchema, input))
   .handler(async ({ data }) => {
     await requireAdministrator();
-    return getIdentityDomainAccountDetail(db.$client, data.accountId);
-  });
-
-export const listAccountSessions = createServerFn({ method: "GET" })
-  .validator((input: unknown) => v.parse(accountIdSchema, input))
-  .handler(async ({ data }) => {
-    await requireAdministrator();
-    await requireStandardAccount(data.accountId);
-    return listActiveAccountSessions(db.$client, data.accountId);
+    const account = await getIdentityDomainAccountDetail(db.$client, data.accountId);
+    if (!account) return null;
+    if (account.role === "administrator") return { account, securityActivity: [], sessions: [] };
+    const [securityActivity, sessions] = await Promise.all([
+      listAccountSecurityActivity(db.$client, data.accountId),
+      listActiveAccountSessions(db.$client, data.accountId),
+    ]);
+    return { account, securityActivity, sessions };
   });
 
 export const listSecurityActivity = createServerFn({ method: "GET" })
@@ -92,14 +92,6 @@ export const listSecurityActivity = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     await requireAdministrator();
     return listGlobalSecurityActivity(db.$client, data);
-  });
-
-export const getAccountSecurityActivity = createServerFn({ method: "GET" })
-  .validator((input: unknown) => v.parse(accountIdSchema, input))
-  .handler(async ({ data }) => {
-    await requireAdministrator();
-    await requireStandardAccount(data.accountId);
-    return listAccountSecurityActivity(db.$client, data.accountId);
   });
 
 export const revokeAccountSession = createServerFn({ method: "POST" })

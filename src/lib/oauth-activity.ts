@@ -10,6 +10,14 @@ export interface OAuthClientActivityRecord {
   createdAt: Date | number | string;
 }
 
+export const MANAGEMENT_ACTIVITY_PAGE_SIZE = 20;
+
+export interface OAuthClientActivityListResult {
+  activity: OAuthClientActivityRecord[];
+  page: number;
+  totalPages: number;
+}
+
 export type OAuthClientActivityIcon =
   "registered" | "updated" | "disabled" | "enabled" | "rotated" | "deleted";
 
