@@ -60,8 +60,7 @@ export function getBanDurationFromSeconds(value: unknown): BanDuration | null {
   if (typeof value !== "number" || !Number.isFinite(value)) return null;
   return (
     (Object.entries(durationSeconds).find(([, seconds]) => seconds === value)?.[0] as
-      | BanDuration
-      | undefined) ?? null
+      BanDuration | undefined) ?? null
   );
 }
 

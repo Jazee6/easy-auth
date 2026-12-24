@@ -1202,6 +1202,7 @@ describe("Passkey integration and security policy", () => {
     // 2. The after hook does not transform error responses into 200
     const passkeyMgmtPlugin = auth.options.plugins.find(
       (p) => p.id === "easy-auth-passkey-management",
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- reaches into plugin internals
     ) as any;
     expect(Boolean(passkeyMgmtPlugin)).toBe(true);
     const afterHook = passkeyMgmtPlugin?.hooks?.after?.[0];

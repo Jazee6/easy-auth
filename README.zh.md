@@ -22,7 +22,7 @@ Easy Auth 是面向 Cloudflare 的自托管统一身份入口与 OAuth 2.1 / Ope
 
 ## 技术栈
 
-- TanStack Start、React、TanStack Router、TanStack Query
+- TanStack Start、React、TanStack Router
 - Better Auth、OAuth Provider、Passkey
 - Cloudflare Workers、D1、Turnstile
 - Drizzle ORM、Tailwind CSS、shadcn/ui

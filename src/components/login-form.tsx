@@ -70,7 +70,9 @@ export function LoginForm({
       activeCeremonyRef.current = "none";
       try {
         WebAuthnAbortService.cancelCeremony();
-      } catch {}
+      } catch {
+        // Best effort: the ceremony may already have settled.
+      }
     }
   };
 

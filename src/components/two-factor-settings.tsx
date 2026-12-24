@@ -3,7 +3,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useForm } from "@tanstack/react-form";
 import { Download, KeyRound, ShieldCheck } from "lucide-react";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
-import { encode } from "uqr";
+import encodeQR from "qr";
 
 import { TwoFactorBadge } from "@/components/account-badges";
 import { CopyButton } from "@/components/copy-button";
@@ -62,8 +62,9 @@ import { authClient } from "@/lib/auth-client";
 import type { TwoFactorAccountStatus } from "@/lib/two-factor-management";
 
 function TotpQrCode({ value }: { value: string }) {
-  const qr = encode(value, { border: 4, ecc: "M" });
-  const path = qr.data
+  const modules = encodeQR(value, "raw", { border: 4, ecc: "medium" });
+  const size = modules.length;
+  const path = modules
     .flatMap((row, y) => row.flatMap((filled, x) => (filled ? [`M${x} ${y}h1v1H${x}z`] : [])))
     .join("");
 
@@ -71,11 +72,11 @@ function TotpQrCode({ value }: { value: string }) {
     <svg
       role="img"
       aria-label="Authenticator App setup QR code"
-      viewBox={`0 0 ${qr.size} ${qr.size}`}
+      viewBox={`0 0 ${size} ${size}`}
       className="size-52 rounded-md bg-white p-2"
       shapeRendering="crispEdges"
     >
-      <rect width={qr.size} height={qr.size} fill="white" />
+      <rect width={size} height={size} fill="white" />
       <path d={path} fill="black" />
     </svg>
   );

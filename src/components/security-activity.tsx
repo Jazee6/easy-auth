@@ -1,5 +1,4 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { format } from "date-fns";
 import { CalendarRange, Search, X } from "lucide-react";
 import { useState } from "react";
 import type { DateRange } from "react-day-picker";
@@ -47,7 +46,10 @@ function dateFromSearch(value?: string): Date | undefined {
 }
 
 function searchDate(value?: Date): string | undefined {
-  return value ? format(value, "yyyy-MM-dd") : undefined;
+  if (!value) return undefined;
+  const month = String(value.getMonth() + 1).padStart(2, "0");
+  const day = String(value.getDate()).padStart(2, "0");
+  return `${value.getFullYear()}-${month}-${day}`;
 }
 
 function DateRangeFilter({

@@ -114,7 +114,9 @@ export function PasskeySettings({
       isAddingRef.current = false;
       try {
         WebAuthnAbortService.cancelCeremony();
-      } catch {}
+      } catch {
+        // Best effort: the ceremony may already have settled.
+      }
     }
   };
 

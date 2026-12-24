@@ -1,10 +1,5 @@
 export type OAuthClientAuditAction =
-  | "create"
-  | "update"
-  | "disable"
-  | "enable"
-  | "rotate-secret"
-  | "delete";
+  "create" | "update" | "disable" | "enable" | "rotate-secret" | "delete";
 
 export interface OAuthClientActivityRecord {
   id: string;
@@ -16,12 +11,7 @@ export interface OAuthClientActivityRecord {
 }
 
 export type OAuthClientActivityIcon =
-  | "registered"
-  | "updated"
-  | "disabled"
-  | "enabled"
-  | "rotated"
-  | "deleted";
+  "registered" | "updated" | "disabled" | "enabled" | "rotated" | "deleted";
 
 export interface OAuthClientActivityEvent {
   title: string;

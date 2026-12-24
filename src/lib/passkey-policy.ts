@@ -167,9 +167,7 @@ export function translatePasskeyError(error: unknown): string {
 }
 
 export type SafeReturnDestination =
-  | "/sign-in-methods"
-  | "/sign-in-methods?resume=add-passkey"
-  | "/profile";
+  "/sign-in-methods" | "/sign-in-methods?resume=add-passkey" | "/profile";
 
 export function sanitizeReturnDestination(returnTo?: string | null): SafeReturnDestination {
   if (returnTo === "/sign-in-methods" || returnTo === "/sign-in-methods?resume=add-passkey") {

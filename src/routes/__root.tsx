@@ -3,7 +3,7 @@ import {
   Link,
   Outlet,
   Scripts,
-  createRootRouteWithContext,
+  createRootRoute,
   useLocation,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
@@ -11,7 +11,6 @@ import { TanStackDevtools } from "@tanstack/react-devtools";
 import { FileQuestionIcon } from "lucide-react";
 import { useEffect } from "react";
 
-import TanStackQueryDevtools from "../integrations/tanstack-query/devtools";
 import { Toaster } from "@/components/ui/toast";
 import { RouteError } from "@/components/route-error";
 import { RouteProgress } from "@/components/route-progress";
@@ -30,13 +29,7 @@ import {
 
 import appCss from "../styles.css?url";
 
-import type { QueryClient } from "@tanstack/react-query";
-
-interface MyRouterContext {
-  queryClient: QueryClient;
-}
-
-export const Route = createRootRouteWithContext<MyRouterContext>()({
+export const Route = createRootRoute({
   head: () => ({
     meta: [
       {
@@ -156,7 +149,6 @@ function RootDocument({ children }: { children?: React.ReactNode }) {
                 name: "Tanstack Router",
                 render: <TanStackRouterDevtoolsPanel />,
               },
-              TanStackQueryDevtools,
             ]}
           />
         </ThemeProvider>

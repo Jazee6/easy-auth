@@ -22,7 +22,7 @@ Live Demo: <https://account.vuiki.com>
 
 ## Stack
 
-- TanStack Start, React, TanStack Router, and TanStack Query
+- TanStack Start, React, and TanStack Router
 - Better Auth, OAuth Provider, and Passkey
 - Cloudflare Workers, D1, and Turnstile
 - Drizzle ORM, Tailwind CSS, and shadcn/ui

@@ -20,7 +20,9 @@ export function readStoredTheme(storage: Pick<Storage, "getItem">): Theme {
 export function writeStoredTheme(storage: Pick<Storage, "setItem">, theme: Theme): void {
   try {
     storage.setItem(THEME_STORAGE_KEY, theme);
-  } catch {}
+  } catch {
+    // Storage can be unavailable; the theme still applies to this page.
+  }
 }
 
 export function resolveTheme(theme: Theme, prefersDark: boolean): ResolvedTheme {

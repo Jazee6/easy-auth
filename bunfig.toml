@@ -1,0 +1,8 @@
+[fmt]
+printWidth = 100
+ignorePatterns = [
+  "drizzle/meta/**",
+  "src/components/ui/**",
+  "src/routeTree.gen.ts",
+  "worker-configuration.d.ts",
+]

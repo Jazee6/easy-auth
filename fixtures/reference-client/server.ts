@@ -1,3 +1,4 @@
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment -- the fixture runs outside the app's tsconfig types
 // @ts-nocheck -- Bun qualification fixture; excluded from the production application build.
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
