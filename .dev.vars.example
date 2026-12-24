@@ -1,0 +1,31 @@
+# Copy to .dev.vars for local development, or to .production.vars for a deployment.
+
+# Public URL of this instance. Passkeys bind to its hostname, so choose it before going live.
+BETTER_AUTH_URL="http://localhost:3000"
+# At least 32 random characters: openssl rand -base64 32
+BETTER_AUTH_SECRET=""
+
+# Protects /setup, where the first administrator is created: openssl rand -hex 32
+SETUP_TOKEN=""
+
+# Resend API key and a sender on a domain verified in Resend
+RESEND_API_KEY=""
+EMAIL_FROM="Easy Auth <auth@example.com>"
+
+# Cloudflare Turnstile. Test keys for local development only (they accept every visitor):
+# 1x00000000000000000000AA and 1x0000000000000000000000000000000AA
+TURNSTILE_SITE_KEY=""
+TURNSTILE_SECRET_KEY=""
+
+# Optional: "open" (default) or "closed"
+REGISTRATION="open"
+
+# Optional: shown in the Privacy Policy and Terms of Service
+OPERATOR_NAME=""
+OPERATOR_CONTACT=""
+
+# Optional: set both values of a provider to offer it, or leave both empty
+GITHUB_CLIENT_ID=""
+GITHUB_CLIENT_SECRET=""
+GOOGLE_CLIENT_ID=""
+GOOGLE_CLIENT_SECRET=""

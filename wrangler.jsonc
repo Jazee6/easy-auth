@@ -8,20 +8,16 @@
   "triggers": {
     "crons": ["17 3 * * *"],
   },
+  // Without a database_id, Wrangler keeps the database already bound to the Worker, or finds it by name.
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "easy-auth",
-      "database_id": "cf34b8ee-f903-47cd-b48d-10071d9d6e12",
       "migrations_dir": "drizzle",
     },
   ],
-  "vars": {
-    "BETTER_AUTH_URL": "https://account.vuiki.com",
-    "EMAIL_FROM": "Easy Auth <easy-auth@mail.vuiki.com>",
-    "GITHUB_CLIENT_ID": "Ov23liwYw783xvkYk29K",
-    "GOOGLE_CLIENT_ID": "1044725982371-kkkh6i2ruooo2apt425o78vgvtlnb318.apps.googleusercontent.com",
-  },
+  // Deployment values live in Cloudflare, not in this file (see README); deploys must not erase them.
+  "keep_vars": true,
   "observability": {
     "logs": {
       "enabled": true,

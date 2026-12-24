@@ -8,7 +8,7 @@
     "dev": "vite dev --port 3000",
     "build": "vite build",
     "preview": "vite preview",
-    "deploy": "bun run build && wrangler deploy",
+    "deploy": "bun run build && bun run db:migrate && wrangler deploy",
     "og:generate": "bun scripts/generate-og-image.ts",
     "typecheck": "bun check",
     "test": "bun test",
@@ -68,5 +68,51 @@
     "miniflare": "5.20260825.0-alpha",
     "vite": "^8.4.6",
     "wrangler": "^4.177.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "BETTER_AUTH_URL": {
+        "description": "Public URL of this instance, for example `https://auth.example.com`. Passkeys stop working if its hostname changes."
+      },
+      "BETTER_AUTH_SECRET": {
+        "description": "At least 32 random characters. Generate with `openssl rand -base64 32`."
+      },
+      "SETUP_TOKEN": {
+        "description": "Protects `/setup`, where you create the first administrator. Generate with `openssl rand -hex 32`."
+      },
+      "RESEND_API_KEY": {
+        "description": "[Resend](https://resend.com/api-keys) API key for verification and password reset emails."
+      },
+      "EMAIL_FROM": {
+        "description": "Sender on a domain verified in Resend, for example `Easy Auth <auth@example.com>`."
+      },
+      "TURNSTILE_SITE_KEY": {
+        "description": "Site key of a managed [Turnstile](https://dash.cloudflare.com/?to=/:account/turnstile) widget for this hostname."
+      },
+      "TURNSTILE_SECRET_KEY": {
+        "description": "Secret key of the same Turnstile widget."
+      },
+      "REGISTRATION": {
+        "description": "`open` lets anyone create an account; `closed` accepts no new accounts."
+      },
+      "OPERATOR_NAME": {
+        "description": "Optional. Operator name shown in the legal pages."
+      },
+      "OPERATOR_CONTACT": {
+        "description": "Optional. Email address or HTTPS URL shown in the legal pages."
+      },
+      "GITHUB_CLIENT_ID": {
+        "description": "Optional. Set both GitHub values to offer GitHub sign-in."
+      },
+      "GITHUB_CLIENT_SECRET": {
+        "description": "Optional. Set both GitHub values to offer GitHub sign-in."
+      },
+      "GOOGLE_CLIENT_ID": {
+        "description": "Optional. Set both Google values to offer Google sign-in."
+      },
+      "GOOGLE_CLIENT_SECRET": {
+        "description": "Optional. Set both Google values to offer Google sign-in."
+      }
+    }
   }
 }

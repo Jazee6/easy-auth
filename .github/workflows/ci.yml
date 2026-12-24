@@ -26,6 +26,3 @@ jobs:
       - run: bun run fmt:check
       - run: bun run test
       - run: bun run build
-        env:
-          # Cloudflare's public test key; the deployed build uses the real one.
-          VITE_TURNSTILE_SITE_KEY: 1x00000000000000000000AA

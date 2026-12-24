@@ -10,8 +10,8 @@ Live Demo: <https://account.vuiki.com>
 
 ## Features
 
-- Open registration, login email verification, password reset, and Account Profile management
-- Local password, GitHub, Google, and Passkey Sign-in Methods
+- Open or closed registration, login email verification, password reset, and Account Profile management
+- Local password and Passkey Sign-in Methods, with optional GitHub and Google
 - Explicit Linked Identity management without implicit account merging by matching email
 - TOTP-based Two-Factor Authentication, Backup Codes, Trusted Devices, and an operations recovery procedure
 - Account Session inspection, single-Session revocation, and all-Session revocation
@@ -28,32 +28,78 @@ Live Demo: <https://account.vuiki.com>
 - Drizzle ORM, Tailwind CSS, and shadcn/ui
 - Resend, Bun, and TypeScript
 
-## External identity providers
+## Deploy
 
-Register these callback URLs with their respective providers:
+You need a Cloudflare account, a [Resend](https://resend.com) account with a verified sending domain, and the hostname this instance will use. Decide on the hostname first: Passkeys stop working when it changes.
+
+Create a managed [Turnstile](https://developers.cloudflare.com/turnstile/) widget for that hostname, then deploy with the button or from your machine.
+
+### With the button
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Jazee6/easy-auth)
+
+Cloudflare copies the repository to your Git account, creates the D1 database, and asks for the values described in [Configuration](#configuration). Clear any optional value you do not use.
+
+### From your machine
+
+```bash
+git clone https://github.com/Jazee6/easy-auth.git && cd easy-auth
+bun install
+bunx wrangler login
+bunx wrangler d1 create easy-auth   # decline the offer to edit wrangler.jsonc
+cp .dev.vars.example .production.vars
+# Fill in .production.vars, then:
+bun run deploy --secrets-file .production.vars
+```
+
+`bun run deploy` builds the app, applies database migrations, and deploys. The values stay in Cloudflare, so later deployments only need `bun run deploy`. Keep `.production.vars` private or delete it; Git ignores it.
+
+### After the first deployment
+
+1. In the Worker's **Settings > Domains & Routes**, add the hostname from `BETTER_AUTH_URL` as a custom domain. Skip this if you use the `workers.dev` address.
+2. Open `<BETTER_AUTH_URL>/setup` and create the first Administrator with your `SETUP_TOKEN`. Then remove `SETUP_TOKEN` from the Worker's variables.
+3. Add the rate limiting rule described in [Security and operations](#security-and-operations).
+4. Review the Privacy Policy and Terms of Service pages for your deployment.
+
+### Upgrade
+
+Pull the new version, then run `bun install` and `bun run deploy`. If you deploy with Workers Builds, set its deploy command to `bun run deploy` so that migrations run too.
+
+## Configuration
+
+Set these values as Worker variables or secrets. [`.dev.vars.example`](./.dev.vars.example) lists all of them.
+
+| Name                                       | Required | Purpose                                                                                           |
+| ------------------------------------------ | -------- | ------------------------------------------------------------------------------------------------- |
+| `BETTER_AUTH_URL`                          | Yes      | Public Easy Auth base URL                                                                         |
+| `BETTER_AUTH_SECRET`                       | Yes      | Signing secret with at least 32 random characters                                                 |
+| `RESEND_API_KEY`                           | Yes      | Resend API credential                                                                             |
+| `EMAIL_FROM`                               | Yes      | Full verified sender identity, for example `Easy Auth <auth@example.com>`                         |
+| `TURNSTILE_SITE_KEY`                       | Yes      | Turnstile widget site key; the `VITE_TURNSTILE_SITE_KEY` build variable still works as a fallback |
+| `TURNSTILE_SECRET_KEY`                     | Yes      | Turnstile server verification key                                                                 |
+| `SETUP_TOKEN`                              | Setup    | At least 32 characters; enables `/setup` until an Administrator exists                            |
+| `REGISTRATION`                             | No       | `open` (default) or `closed`; closing it does not affect existing Accounts                        |
+| `OPERATOR_NAME`, `OPERATOR_CONTACT`        | No       | Operator shown in the legal pages; the contact can be an email address or HTTPS URL               |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | No       | Set both to offer GitHub sign-in                                                                  |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | No       | Set both to offer Google sign-in                                                                  |
+
+Register these callback URLs with the external identity providers you offer:
 
 - GitHub: `<BETTER_AUTH_URL>/api/auth/callback/github`
 - Google: `<BETTER_AUTH_URL>/api/auth/callback/google`
 
-## Runtime bindings
+Before turning a provider off, make sure nobody relies on it alone: an Account whose only Sign-in Method is that provider can no longer sign in until it sets a password through password reset.
 
-| Binding                   | Scope         | Purpose                                                                   |
-| ------------------------- | ------------- | ------------------------------------------------------------------------- |
-| `DB`                      | Server        | Cloudflare D1 database binding                                            |
-| `BETTER_AUTH_URL`         | Server        | Public Easy Auth base URL                                                 |
-| `BETTER_AUTH_SECRET`      | Server secret | Better Auth signing secret with at least 32 random characters             |
-| `RESEND_API_KEY`          | Server secret | Resend API credential                                                     |
-| `EMAIL_FROM`              | Server        | Full verified sender identity, for example `Easy Auth <auth@example.com>` |
-| `TURNSTILE_SECRET_KEY`    | Server secret | Cloudflare Turnstile server verification key                              |
-| `VITE_TURNSTILE_SITE_KEY` | Browser build | Cloudflare Turnstile Managed Widget site key                              |
-| `GITHUB_CLIENT_ID`        | Server        | GitHub OAuth App client ID                                                |
-| `GITHUB_CLIENT_SECRET`    | Server secret | GitHub OAuth App client secret                                            |
-| `GOOGLE_CLIENT_ID`        | Server        | Google OAuth 2.0 Web application client ID                                |
-| `GOOGLE_CLIENT_SECRET`    | Server secret | Google OAuth 2.0 Web application client secret                            |
+## Develop
 
-## Bootstrap an Administrator
+```bash
+bun install
+cp .dev.vars.example .dev.vars   # fill in the values; the file lists Turnstile test keys
+bun run db:migrate:local
+bun run dev
+```
 
-First create an Account through normal registration and email verification. An operator with D1 access must then set that Account's `user.role` to `admin`. For example, in a local environment:
+Create the first Administrator at `http://localhost:3000/setup`. To promote an existing Account instead, set its role in D1:
 
 ```bash
 bunx wrangler d1 execute DB --local --command "UPDATE user SET role = 'admin' WHERE email = 'admin@example.com'"
@@ -63,5 +109,4 @@ bunx wrangler d1 execute DB --local --command "UPDATE user SET role = 'admin' WH
 
 - Choose a stable `BETTER_AUTH_URL` before registering the first Passkey. Passkeys bind to that URL's hostname and origin; existing Passkeys stop working after a domain change.
 - D1 rate limiting covers state-changing requests and Passkey sign-in options. To protect the Free Tier quota from floods of other `GET` requests, add a Cloudflare WAF rate limiting rule for `/api/auth/*`, for example 50 requests per 10 seconds per IP.
-- Review and adapt the Privacy Policy and Terms of Service pages for the actual operator before deployment.
 - Two-Factor Authentication Recovery is restricted to authorized operators; see [`docs/two-factor-recovery.md`](./docs/two-factor-recovery.md).

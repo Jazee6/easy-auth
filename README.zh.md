@@ -10,8 +10,8 @@ Easy Auth 是面向 Cloudflare 的自托管统一身份入口与 OAuth 2.1 / Ope
 
 ## 功能
 
-- 开放注册、登录邮箱验证、密码重置与账户资料维护
-- 本地密码、GitHub、Google 和 Passkey 登录方式
+- 开放或关闭注册、登录邮箱验证、密码重置与账户资料维护
+- 本地密码与 Passkey 登录方式，可选 GitHub 和 Google
 - 显式关联外部身份，不根据相同邮箱隐式合并账户
 - 基于 TOTP 的双重验证、备用码、可信设备与运维恢复流程
 - 账户会话查看、单会话终止与全部会话终止
@@ -28,32 +28,78 @@ Easy Auth 是面向 Cloudflare 的自托管统一身份入口与 OAuth 2.1 / Ope
 - Drizzle ORM、Tailwind CSS、shadcn/ui
 - Resend、Bun、TypeScript
 
-## 外部身份提供方
+## 部署
 
-分别登记以下回调地址：
+需要准备 Cloudflare 账号、已验证发信域名的 [Resend](https://resend.com) 账号，以及这个实例要使用的域名。请先确定域名：更换后已有的 Passkey 会失效。
+
+为该域名创建一个 Managed 类型的 [Turnstile](https://developers.cloudflare.com/turnstile/) Widget，然后用按钮或在本机部署。
+
+### 一键部署
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Jazee6/easy-auth)
+
+Cloudflare 会把仓库复制到你的 Git 账号、创建 D1 数据库，并要求填写[配置](#配置)中的各项值。不使用的可选项请清空。
+
+### 在本机部署
+
+```bash
+git clone https://github.com/Jazee6/easy-auth.git && cd easy-auth
+bun install
+bunx wrangler login
+bunx wrangler d1 create easy-auth   # 询问是否修改 wrangler.jsonc 时选择否
+cp .dev.vars.example .production.vars
+# 填好 .production.vars 后运行：
+bun run deploy --secrets-file .production.vars
+```
+
+`bun run deploy` 依次执行构建、数据库迁移和部署。这些值会保存在 Cloudflare，之后部署只需运行 `bun run deploy`。请妥善保管或删除 `.production.vars`；Git 已忽略该文件。
+
+### 首次部署之后
+
+1. 在 Worker 的 **Settings > Domains & Routes** 中，把 `BETTER_AUTH_URL` 的域名添加为自定义域名。使用 `workers.dev` 地址时跳过这一步。
+2. 打开 `<BETTER_AUTH_URL>/setup`，用 `SETUP_TOKEN` 创建首个管理员，然后从 Worker 变量中删除 `SETUP_TOKEN`。
+3. 按[安全与运维](#安全与运维)添加速率限制规则。
+4. 根据你的实际情况检查隐私政策与服务条款页面。
+
+### 升级
+
+拉取新版本，然后运行 `bun install` 和 `bun run deploy`。如果使用 Workers Builds 部署，请把部署命令设为 `bun run deploy`，这样才会同时执行迁移。
+
+## 配置
+
+以下各项设为 Worker 的变量或 Secret 均可，完整列表见 [`.dev.vars.example`](./.dev.vars.example)。
+
+| 名称                                       | 必填     | 用途                                                                          |
+| ------------------------------------------ | -------- | ----------------------------------------------------------------------------- |
+| `BETTER_AUTH_URL`                          | 是       | Easy Auth 对外基础 URL                                                        |
+| `BETTER_AUTH_SECRET`                       | 是       | 签名密钥，至少 32 个随机字符                                                  |
+| `RESEND_API_KEY`                           | 是       | Resend API 凭据                                                               |
+| `EMAIL_FROM`                               | 是       | 完整且已验证的发件身份，例如 `Easy Auth <auth@example.com>`                   |
+| `TURNSTILE_SITE_KEY`                       | 是       | Turnstile Widget 的 Site Key；构建变量 `VITE_TURNSTILE_SITE_KEY` 仍可作为后备 |
+| `TURNSTILE_SECRET_KEY`                     | 是       | Turnstile 服务端验证密钥                                                      |
+| `SETUP_TOKEN`                              | 初始化时 | 至少 32 个字符；在管理员产生之前启用 `/setup`                                 |
+| `REGISTRATION`                             | 否       | `open`（默认）或 `closed`；关闭注册不影响已有账户                             |
+| `OPERATOR_NAME`、`OPERATOR_CONTACT`        | 否       | 法律页面显示的运营者；联系方式可以是邮箱或 HTTPS 地址                         |
+| `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET` | 否       | 两项都设置后提供 GitHub 登录                                                  |
+| `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` | 否       | 两项都设置后提供 Google 登录                                                  |
+
+在你启用的外部身份提供方登记以下回调地址：
 
 - GitHub：`<BETTER_AUTH_URL>/api/auth/callback/github`
 - Google：`<BETTER_AUTH_URL>/api/auth/callback/google`
 
-## Runtime bindings
+停用某个提供方之前，请确认没有账户只依赖它：以它为唯一登录方式的账户将无法登录，直到通过密码重置设置密码。
 
-| Binding                   | 范围           | 用途                                                        |
-| ------------------------- | -------------- | ----------------------------------------------------------- |
-| `DB`                      | 服务端         | Cloudflare D1 数据库绑定                                    |
-| `BETTER_AUTH_URL`         | 服务端         | Easy Auth 对外基础 URL                                      |
-| `BETTER_AUTH_SECRET`      | 服务端秘密     | Better Auth 签名秘密，至少 32 个随机字符                    |
-| `RESEND_API_KEY`          | 服务端秘密     | Resend API 凭据                                             |
-| `EMAIL_FROM`              | 服务端         | 完整且已验证的发件身份，例如 `Easy Auth <auth@example.com>` |
-| `TURNSTILE_SECRET_KEY`    | 服务端秘密     | Cloudflare Turnstile 服务端验证 Key                         |
-| `VITE_TURNSTILE_SITE_KEY` | 浏览器构建变量 | Cloudflare Turnstile Managed Widget Site Key                |
-| `GITHUB_CLIENT_ID`        | 服务端         | GitHub OAuth App Client ID                                  |
-| `GITHUB_CLIENT_SECRET`    | 服务端秘密     | GitHub OAuth App Client Secret                              |
-| `GOOGLE_CLIENT_ID`        | 服务端         | Google OAuth 2.0 Web application Client ID                  |
-| `GOOGLE_CLIENT_SECRET`    | 服务端秘密     | Google OAuth 2.0 Web application Client Secret              |
+## 本地开发
 
-## 初始化管理员
+```bash
+bun install
+cp .dev.vars.example .dev.vars   # 填写各项值；文件中列有 Turnstile 测试密钥
+bun run db:migrate:local
+bun run dev
+```
 
-先通过正常注册和邮箱验证创建账户，再由有权访问 D1 的运维人员将该账户的 `user.role` 设置为 `admin`。例如，本地环境可以运行：
+在 `http://localhost:3000/setup` 创建首个管理员。如果要提升已有账户，请在 D1 中设置角色：
 
 ```bash
 bunx wrangler d1 execute DB --local --command "UPDATE user SET role = 'admin' WHERE email = 'admin@example.com'"
@@ -63,5 +109,4 @@ bunx wrangler d1 execute DB --local --command "UPDATE user SET role = 'admin' WH
 
 - 在首次登记 Passkey 前确定稳定的 `BETTER_AUTH_URL`。Passkey 绑定该 URL 的 hostname 和 origin；更换域名后，旧 Passkey 将不可用。
 - D1 限流只覆盖会修改状态的请求和 Passkey 登录选项。为避免其他 `GET` 请求被刷量而耗尽 Free Tier 额度，请为 `/api/auth/*` 添加一条 Cloudflare WAF 速率限制规则，例如每个 IP 每 10 秒 50 次请求。
-- 部署前根据实际运营主体审查并修改隐私政策与服务条款页面。
 - 双重验证恢复是仅限授权运维人员执行的流程；参见 [`docs/two-factor-recovery.md`](./docs/two-factor-recovery.md)。
