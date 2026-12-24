@@ -28,6 +28,9 @@ describe("generate-og-image", () => {
   });
 
   test("generateOgImage generates a valid PNG file", async () => {
+    // Rasterizing uses sips, which only macOS provides.
+    if (process.platform !== "darwin") return;
+
     const outputPath = join(tmpdir(), `test-og-image-${Date.now()}.png`);
     generatedFiles.push(outputPath);
 
