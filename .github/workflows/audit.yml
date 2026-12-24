@@ -1,0 +1,26 @@
+# Kept apart from CI so a newly published advisory never blocks an unrelated push.
+name: Dependency audit
+
+on:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.5.0"
+      # Covers what ships in the Worker; build tools only run on trusted input.
+      # The ignored domutils advisories need hostile HTML, but it only ever parses
+      # our own email templates, and the fix is a major version its parent rejects.
+      - run: >-
+          bun audit --production --audit-level=high
+          --ignore=GHSA-42h4-gpjh-8xhf --ignore=GHSA-67qx-9g9r-35qr
