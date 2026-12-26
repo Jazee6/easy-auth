@@ -1,11 +1,4 @@
-import {
-  HeadContent,
-  Link,
-  Outlet,
-  Scripts,
-  createRootRoute,
-  useLocation,
-} from "@tanstack/react-router";
+import { HeadContent, Link, Outlet, Scripts, createRootRoute } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { TanStackDevtools } from "@tanstack/react-devtools";
 import { FileQuestionIcon } from "lucide-react";
@@ -17,8 +10,11 @@ import { RouteProgress } from "@/components/route-progress";
 import { ThemeProvider } from "@/components/theme-provider";
 import { buttonVariants } from "@/components/ui/button";
 import { fetchInstanceConfig } from "@/lib/instance-config";
-import { getLandingLocale, landingHtmlLang } from "@/lib/landing-locale";
+import { htmlLang } from "@/lib/interface-language";
+import { privatePageHead } from "@/lib/page-metadata";
 import { themeBootstrapScript } from "@/lib/theme";
+import { m } from "@/paraglide/messages";
+import { getLocale } from "@/paraglide/runtime";
 import {
   Empty,
   EmptyContent,
@@ -103,7 +99,7 @@ export const Route = createRootRoute({
 function NotFound() {
   useEffect(() => {
     const previousTitle = document.title;
-    document.title = "Page not found | Easy Auth";
+    document.title = privatePageHead(m.not_found_title()).meta[0].title;
     return () => {
       document.title = previousTitle;
     };
@@ -116,12 +112,12 @@ function NotFound() {
           <EmptyMedia variant="icon">
             <FileQuestionIcon />
           </EmptyMedia>
-          <EmptyTitle>Page not found</EmptyTitle>
-          <EmptyDescription>The page you requested does not exist or has moved.</EmptyDescription>
+          <EmptyTitle>{m.not_found_title()}</EmptyTitle>
+          <EmptyDescription>{m.not_found_description()}</EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
           <Link data-slot="button" className={buttonVariants()} to="/">
-            Back to home
+            {m.action_home()}
           </Link>
         </EmptyContent>
       </Empty>
@@ -130,11 +126,8 @@ function NotFound() {
 }
 
 function RootDocument({ children }: { children?: React.ReactNode }) {
-  const pathname = useLocation({ select: (location) => location.pathname });
-  const lang = landingHtmlLang[getLandingLocale(pathname) ?? "en"];
-
   return (
-    <html lang={lang} suppressHydrationWarning>
+    <html lang={htmlLang[getLocale()]} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootstrapScript }} />
         <HeadContent />

@@ -1,4 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import { m } from "@/paraglide/messages";
 
 import { TwoFactorChallengeForm } from "@/components/two-factor-challenge-form";
 import { getPostLoginRedirect } from "@/lib/auth-policy";
@@ -12,7 +13,7 @@ interface TwoFactorSearch {
 export const Route = createFileRoute("/two-factor")({
   validateSearch: (search: Record<string, unknown>): TwoFactorSearch =>
     typeof search.returnTo === "string" ? { returnTo: search.returnTo } : {},
-  head: () => privatePageHead("Two-factor authentication"),
+  head: () => privatePageHead(m.two_factor_page_title()),
   beforeLoad: async ({ search }) => {
     // Reauthentication must complete its challenge before returning to management.
     if (search.returnTo) return;
@@ -28,11 +29,5 @@ export const Route = createFileRoute("/two-factor")({
 function TwoFactorChallengePage() {
   const { returnTo } = Route.useSearch();
 
-  return (
-    <div className="flex min-h-svh w-full items-center justify-center p-6 md:p-10">
-      <div className="w-full max-w-sm">
-        <TwoFactorChallengeForm returnTo={returnTo} />
-      </div>
-    </div>
-  );
+  return <TwoFactorChallengeForm returnTo={returnTo} />;
 }

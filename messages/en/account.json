@@ -1,0 +1,23 @@
+{
+  "invalid_name_required": "Name is required",
+  "invalid_name_long": "Name must be at most {max} characters",
+  "invalid_name_whitespace": "Name must not start or end with whitespace",
+  "invalid_avatar_long": "Avatar URL must be at most {max} characters",
+  "invalid_avatar_url": "Avatar must be a valid HTTPS URL",
+  "invalid_avatar_whitespace": "Avatar URL must not start or end with whitespace",
+  "invalid_avatar_signup": "Avatar cannot be set during sign-up",
+  "invalid_passkey_name_long": "Passkey name must be at most {max} characters",
+  "invalid_totp": "Enter the 6-digit code from your authenticator app",
+  "last_method": "Add another sign-in method before removing your last one.",
+  "error_methods": "Unable to update sign-in methods. Please try again.",
+  "error_identity_taken": "This {provider} identity is already linked to another account.",
+  "error_identity_link": "A {provider} identity is already linked, or the link could not be completed.",
+  "error_identity_unverified": "Verify your primary email in {provider} before linking.",
+  "error_profile": "Unable to update your profile. Please try again.",
+  "error_not_fresh": "Sign in again before changing this security setting.",
+  "error_current_password": "The current password is incorrect.",
+  "error_totp": "The code is invalid. Try the current code from your authenticator app.",
+  "error_two_factor_enabled": "Two-factor authentication is already enabled. Refresh this page.",
+  "error_two_factor_disabled": "Two-factor authentication is no longer enabled. Refresh this page.",
+  "error_session_gone": "That session is no longer active. Refresh this page."
+}

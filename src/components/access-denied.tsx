@@ -1,15 +1,15 @@
 import { useState } from "react";
 import { CircleAlertIcon } from "lucide-react";
 
+import { FlowPage } from "@/components/flow-page";
+import { RichMessage } from "@/components/rich-message";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { accountSecurityError } from "@/lib/account-security";
 import { signInWithAnotherAccount, submitOAuthConsent } from "@/lib/auth-client";
+import { getInitials } from "@/lib/auth-policy";
 import { useInstanceConfig } from "@/lib/instance-config";
-
-const RETURN_ERROR = "Unable to return to the application. Open it again to start over.";
-const SIGN_OUT_ERROR = "Unable to sign out. Try again.";
+import { m } from "@/paraglide/messages";
 
 export function AccessDenied({
   applicationName,
@@ -36,8 +36,8 @@ export function AccessDenied({
   const returnToApplication = () =>
     run("return", () =>
       submitOAuthConsent(false).then(
-        (message) => message && RETURN_ERROR,
-        () => RETURN_ERROR,
+        (message) => message && m.denied_return_error(),
+        () => m.denied_return_error(),
       ),
     );
 
@@ -45,33 +45,49 @@ export function AccessDenied({
     run("switch", () =>
       signInWithAnotherAccount().then(
         () => null,
-        (cause: unknown) => accountSecurityError(cause, SIGN_OUT_ERROR),
+        (cause: unknown) => accountSecurityError(cause, m.sign_out_error()),
       ),
     );
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>No access to {applicationName}</CardTitle>
-        <CardDescription>
-          <span className="break-all">{accountEmail}</span> is not allowed to use this application.
+    <FlowPage
+      title={m.denied_title({ application: applicationName })}
+      emblem={getInitials(applicationName)}
+      description={
+        <>
+          <RichMessage
+            parts={m.denied_description.parts({ address: accountEmail })}
+            tags={{
+              email: (children) => (
+                <strong className="font-medium break-all text-foreground">{children}</strong>
+              ),
+            }}
+          />
           {contact && (
             <>
               {" "}
-              To request access, contact{" "}
-              {contact.href ? (
-                <a href={contact.href} className="underline underline-offset-4 hover:text-primary">
-                  {contact.label}
-                </a>
-              ) : (
-                contact.label
-              )}
-              .
+              <RichMessage
+                parts={m.denied_contact.parts({ name: contact.label })}
+                tags={{
+                  contact: (children) =>
+                    contact.href ? (
+                      <a
+                        href={contact.href}
+                        className="underline underline-offset-4 hover:text-primary"
+                      >
+                        {children}
+                      </a>
+                    ) : (
+                      children
+                    ),
+                }}
+              />
             </>
           )}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
         {error && (
           <Alert variant="destructive">
             <CircleAlertIcon />
@@ -84,7 +100,7 @@ export function AccessDenied({
           disabled={pending !== null}
           onClick={() => void returnToApplication()}
         >
-          Return to application
+          {m.denied_return()}
         </Button>
         <Button
           variant="outline"
@@ -93,9 +109,9 @@ export function AccessDenied({
           disabled={pending !== null}
           onClick={() => void switchAccount()}
         >
-          Use another account
+          {m.denied_switch()}
         </Button>
-      </CardContent>
-    </Card>
+      </div>
+    </FlowPage>
   );
 }

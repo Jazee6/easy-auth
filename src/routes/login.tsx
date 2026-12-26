@@ -3,6 +3,7 @@ import { fetchAuthoritativeSession } from "@/lib/auth-server";
 import { getRouteRedirect, isExternalIdentityProvider } from "@/lib/auth-policy";
 import { publicPageHead } from "@/lib/page-metadata";
 import { LoginForm } from "@/components/login-form";
+import { m } from "@/paraglide/messages";
 
 interface LoginSearch {
   error?: string;
@@ -16,7 +17,7 @@ export const Route = createFileRoute("/login")({
     ...(isExternalIdentityProvider(search.provider) ? { provider: search.provider } : {}),
     ...(typeof search.returnTo === "string" ? { returnTo: search.returnTo } : {}),
   }),
-  head: () => publicPageHead("Sign in", "/login"),
+  head: () => publicPageHead(m.login_page_title(), "/login"),
   beforeLoad: async ({ search }) => {
     if (search.returnTo) {
       return;
@@ -37,11 +38,5 @@ export const Route = createFileRoute("/login")({
 function LoginPage() {
   const { error, provider, returnTo } = Route.useSearch();
 
-  return (
-    <div className="flex min-h-svh w-full items-center justify-center p-6 md:p-10">
-      <div className="w-full max-w-sm">
-        <LoginForm oauthError={error} oauthProvider={provider} returnTo={returnTo} />
-      </div>
-    </div>
-  );
+  return <LoginForm oauthError={error} oauthProvider={provider} returnTo={returnTo} />;
 }

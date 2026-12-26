@@ -2,7 +2,6 @@ import * as React from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useForm } from "@tanstack/react-form";
 import { CircleAlertIcon } from "lucide-react";
-import { REGEXP_ONLY_DIGITS } from "input-otp";
 
 import { authClient, continuePendingOAuth } from "@/lib/auth-client";
 import { sanitizeReturnDestination } from "@/lib/passkey-policy";
@@ -13,10 +12,8 @@ import {
   twoFactorChallengeSchema,
   type TwoFactorChallengeMethod,
 } from "@/lib/two-factor-challenge";
-import { cn } from "@/lib/utils";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Field,
@@ -27,17 +24,15 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import { CodeInput } from "@/components/code-input";
+import { FlowPage } from "@/components/flow-page";
+import { m } from "@/paraglide/messages";
 
-export interface TwoFactorChallengeFormProps extends React.ComponentProps<typeof Card> {
+export interface TwoFactorChallengeFormProps {
   returnTo?: string;
 }
 
-export function TwoFactorChallengeForm({
-  returnTo,
-  className,
-  ...props
-}: TwoFactorChallengeFormProps) {
+export function TwoFactorChallengeForm({ returnTo }: TwoFactorChallengeFormProps) {
   const navigate = useNavigate();
   const [formError, setFormError] = React.useState<string | null>(null);
   const [restartRequired, setRestartRequired] = React.useState(false);
@@ -96,161 +91,146 @@ export function TwoFactorChallengeForm({
   };
 
   return (
-    <Card className={cn(className)} {...props}>
-      <CardHeader>
-        <CardTitle>Verify your login</CardTitle>
-        <CardDescription>
-          Enter the code from your Authenticator App, or use one of your Backup Codes.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            form.handleSubmit();
-          }}
+    <form.Subscribe selector={(state) => state.values.method}>
+      {(method) => (
+        <FlowPage
+          title={m.two_factor_title()}
+          description={
+            method === "totp" ? m.two_factor_totp_description() : m.two_factor_backup_description()
+          }
         >
-          <form.Subscribe selector={(state) => state.isSubmitting}>
-            {(isSubmitting) => (
-              <FieldGroup>
-                {formError && (
-                  <Alert variant="destructive">
-                    <CircleAlertIcon />
-                    <AlertTitle>{formError}</AlertTitle>
-                  </Alert>
-                )}
+          <form
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              form.handleSubmit();
+            }}
+          >
+            <form.Subscribe selector={(state) => state.isSubmitting}>
+              {(isSubmitting) => (
+                <FieldGroup>
+                  {formError && (
+                    <Alert variant="destructive">
+                      <CircleAlertIcon />
+                      <AlertTitle>{formError}</AlertTitle>
+                    </Alert>
+                  )}
 
-                <form.Subscribe selector={(state) => state.values.method}>
-                  {(method) => (
-                    <form.Field name="code">
-                      {(field) => (
-                        <Field data-invalid={field.state.meta.errors.length > 0 ? true : undefined}>
-                          <FieldLabel htmlFor="two-factor-code">
-                            {method === "totp" ? "Authenticator code" : "Backup Code"}
-                          </FieldLabel>
-                          {method === "totp" ? (
-                            <div className="flex justify-center py-1">
-                              <InputOTP
-                                id="two-factor-code"
-                                name={field.name}
-                                maxLength={6}
-                                pattern={REGEXP_ONLY_DIGITS}
-                                autoComplete="one-time-code"
-                                autoFocus
-                                disabled={isSubmitting || restartRequired}
-                                aria-invalid={field.state.meta.errors.length > 0}
-                                value={field.state.value}
-                                onBlur={field.handleBlur}
-                                onChange={(value) => {
-                                  setFormError(null);
-                                  field.handleChange(value);
-                                }}
-                              >
-                                <InputOTPGroup>
-                                  {Array.from({ length: 6 }, (_, index) => (
-                                    <InputOTPSlot key={index} index={index} />
-                                  ))}
-                                </InputOTPGroup>
-                              </InputOTP>
-                            </div>
-                          ) : (
-                            <Input
+                  <form.Field name="code">
+                    {(field) => (
+                      <Field data-invalid={field.state.meta.errors.length > 0 ? true : undefined}>
+                        <FieldLabel htmlFor="two-factor-code">
+                          {method === "totp"
+                            ? m.two_factor_totp_label()
+                            : m.two_factor_backup_label()}
+                        </FieldLabel>
+                        {method === "totp" ? (
+                          <div className="flex justify-center py-1">
+                            <CodeInput
                               id="two-factor-code"
                               name={field.name}
-                              autoComplete="one-time-code"
                               autoFocus
                               disabled={isSubmitting || restartRequired}
                               aria-invalid={field.state.meta.errors.length > 0}
                               value={field.state.value}
                               onBlur={field.handleBlur}
-                              onChange={(event) => {
+                              onChange={(value) => {
                                 setFormError(null);
-                                field.handleChange(event.target.value);
+                                field.handleChange(value);
                               }}
                             />
-                          )}
-                          <FieldError errors={field.state.meta.errors} />
-                          <Button
-                            type="button"
-                            variant="link"
-                            className="h-auto self-start p-0"
+                          </div>
+                        ) : (
+                          <Input
+                            id="two-factor-code"
+                            name={field.name}
+                            autoComplete="one-time-code"
+                            autoFocus
                             disabled={isSubmitting || restartRequired}
-                            onClick={() => selectMethod(method === "totp" ? "backup" : "totp")}
-                          >
-                            {method === "totp"
-                              ? "Use a Backup Code instead"
-                              : "Use an Authenticator App instead"}
-                          </Button>
-                        </Field>
-                      )}
-                    </form.Field>
-                  )}
-                </form.Subscribe>
+                            aria-invalid={field.state.meta.errors.length > 0}
+                            value={field.state.value}
+                            onBlur={field.handleBlur}
+                            onChange={(event) => {
+                              setFormError(null);
+                              field.handleChange(event.target.value);
+                            }}
+                          />
+                        )}
+                        <FieldError errors={field.state.meta.errors} />
+                        <Button
+                          type="button"
+                          variant="link"
+                          className="h-auto self-start p-0"
+                          disabled={isSubmitting || restartRequired}
+                          onClick={() => selectMethod(method === "totp" ? "backup" : "totp")}
+                        >
+                          {method === "totp" ? m.two_factor_use_backup() : m.two_factor_use_totp()}
+                        </Button>
+                      </Field>
+                    )}
+                  </form.Field>
 
-                <form.Field name="trustDevice">
-                  {(field) => (
-                    <Field
-                      orientation="horizontal"
-                      data-disabled={isSubmitting || restartRequired || undefined}
+                  <form.Field name="trustDevice">
+                    {(field) => (
+                      <Field
+                        orientation="horizontal"
+                        data-disabled={isSubmitting || restartRequired || undefined}
+                      >
+                        <Checkbox
+                          id="trust-device"
+                          name={field.name}
+                          checked={field.state.value}
+                          disabled={isSubmitting || restartRequired}
+                          onCheckedChange={(checked) => {
+                            setFormError(null);
+                            field.handleChange(checked);
+                          }}
+                        />
+                        <FieldContent>
+                          <FieldLabel htmlFor="trust-device">{m.two_factor_trust()}</FieldLabel>
+                          <FieldDescription>{m.two_factor_trust_description()}</FieldDescription>
+                        </FieldContent>
+                      </Field>
+                    )}
+                  </form.Field>
+
+                  <Field>
+                    <Button
+                      type="submit"
+                      loading={isSubmitting}
+                      disabled={isSubmitting || restartRequired}
                     >
-                      <Checkbox
-                        id="trust-device"
-                        name={field.name}
-                        checked={field.state.value}
-                        disabled={isSubmitting || restartRequired}
-                        onCheckedChange={(checked) => {
-                          setFormError(null);
-                          field.handleChange(checked);
-                        }}
-                      />
-                      <FieldContent>
-                        <FieldLabel htmlFor="trust-device">Trust this device</FieldLabel>
-                        <FieldDescription>
-                          Trusted Device state is independent from your Session and follows Better
-                          Auth&apos;s rolling 30-day period.
-                        </FieldDescription>
-                      </FieldContent>
-                    </Field>
-                  )}
-                </form.Field>
-
-                <Field>
-                  <Button
-                    type="submit"
-                    loading={isSubmitting}
-                    disabled={isSubmitting || restartRequired}
-                  >
-                    Verify
-                  </Button>
-                  <Link
-                    to="/login"
-                    search={true}
-                    aria-disabled={isSubmitting}
-                    onClick={(event) => {
-                      if (isSubmitting) {
-                        event.preventDefault();
-                        return;
-                      }
-                      if (typeof window !== "undefined") {
-                        event.preventDefault();
-                        window.location.assign(getLoginRestartUrl(window.location.search));
-                      }
-                    }}
-                    className={buttonVariants({
-                      variant: "outline",
-                      className: isSubmitting ? "pointer-events-none opacity-50" : undefined,
-                    })}
-                  >
-                    Restart login
-                  </Link>
-                </Field>
-              </FieldGroup>
-            )}
-          </form.Subscribe>
-        </form>
-      </CardContent>
-    </Card>
+                      {m.two_factor_submit()}
+                    </Button>
+                    <Link
+                      to="/login"
+                      search={true}
+                      aria-disabled={isSubmitting}
+                      onClick={(event) => {
+                        if (isSubmitting) {
+                          event.preventDefault();
+                          return;
+                        }
+                        if (typeof window !== "undefined") {
+                          event.preventDefault();
+                          window.location.assign(getLoginRestartUrl(window.location.search));
+                        }
+                      }}
+                      className={buttonVariants({
+                        variant: "outline",
+                        className: isSubmitting ? "pointer-events-none opacity-50" : undefined,
+                      })}
+                    >
+                      {m.two_factor_restart()}
+                    </Link>
+                  </Field>
+                </FieldGroup>
+              )}
+            </form.Subscribe>
+          </form>
+        </FlowPage>
+      )}
+    </form.Subscribe>
   );
 }

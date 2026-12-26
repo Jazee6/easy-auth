@@ -2,6 +2,9 @@ node_modules
 .DS_Store
 dist
 dist-ssr
+# Generated from messages/ by Paraglide
+src/paraglide
+project.inlang/cache
 *.local
 .env
 .dev.vars

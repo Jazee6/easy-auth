@@ -40,6 +40,7 @@ import {
   validateOAuthRedirectUris,
 } from "./oauth-policy";
 import { normalizePageNumber } from "./pagination";
+import { m } from "@/paraglide/messages";
 
 const clientIdSchema = v.object({
   clientId: v.pipe(v.string(), v.trim(), v.nonEmpty("Client ID is required")),
@@ -475,10 +476,19 @@ export const getConsentClient = createServerFn({ method: "GET" })
       headers,
       query: { client_id: data.clientId },
     });
+    const [registration] = await db
+      .select({ redirectUris: oauthClient.redirectUris })
+      .from(oauthClient)
+      .where(eq(oauthClient.clientId, data.clientId));
     return {
       clientId: client.client_id,
-      name: client.client_name ?? "Trusted application",
-      accountEmail: session.user.email,
+      name: client.client_name ?? m.trusted_application(),
+      redirectUris: parseStoredStringArray(registration?.redirectUris ?? null),
+      account: {
+        name: session.user.name,
+        email: session.user.email,
+        image: session.user.image ?? null,
+      },
     };
   });
 

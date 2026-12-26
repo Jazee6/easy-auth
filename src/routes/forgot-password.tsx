@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import * as v from "valibot";
+import { m } from "@/paraglide/messages";
 
 import { ForgotPasswordForm } from "@/components/forgot-password-form";
 import { normalizeEmail } from "@/lib/auth-policy";
@@ -11,7 +12,7 @@ const searchSchema = v.object({
 });
 
 export const Route = createFileRoute("/forgot-password")({
-  head: () => privatePageHead("Reset password"),
+  head: () => privatePageHead(m.reset_title()),
   validateSearch: (search) => {
     const result = v.safeParse(searchSchema, search);
     if (!result.success) {
@@ -29,11 +30,5 @@ export const Route = createFileRoute("/forgot-password")({
 function ForgotPasswordPage() {
   const { email, action } = Route.useSearch();
 
-  return (
-    <div className="flex min-h-svh w-full items-center justify-center p-6 md:p-10">
-      <div className="w-full max-w-sm">
-        <ForgotPasswordForm initialEmail={email} action={action} />
-      </div>
-    </div>
-  );
+  return <ForgotPasswordForm initialEmail={email} action={action} />;
 }

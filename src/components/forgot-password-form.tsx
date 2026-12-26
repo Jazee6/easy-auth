@@ -1,7 +1,6 @@
 import * as React from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useForm } from "@tanstack/react-form";
-import { REGEXP_ONLY_DIGITS } from "input-otp";
 import { CircleAlertIcon } from "lucide-react";
 import * as v from "valibot";
 
@@ -17,17 +16,17 @@ import {
   passwordResetCompletionSchema,
   translateAuthError,
 } from "@/lib/auth-policy";
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertTitle } from "@/components/ui/alert";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { toast } from "@/components/ui/toast";
+import { CodeInput } from "@/components/code-input";
+import { FlowPage } from "@/components/flow-page";
 import { Turnstile, type TurnstileRef } from "@/components/turnstile";
+import { m } from "@/paraglide/messages";
 
-export interface ForgotPasswordFormProps extends React.ComponentProps<typeof Card> {
+export interface ForgotPasswordFormProps {
   initialEmail?: string;
   action?: "set" | "reset";
 }
@@ -48,8 +47,6 @@ const passwordResetRequestFormSchema: v.GenericSchema<{
 export function ForgotPasswordForm({
   initialEmail = "",
   action = "reset",
-  className,
-  ...props
 }: ForgotPasswordFormProps) {
   const navigate = useNavigate();
   const [step, setStep] = React.useState<"request" | "complete">("request");
@@ -60,7 +57,7 @@ export function ForgotPasswordForm({
   const [turnstileToken, setTurnstileToken] = React.useState<string | null>(null);
   const turnstileRef = React.useRef<TurnstileRef>(null);
 
-  const title = action === "set" ? "Set password" : "Reset password";
+  const title = action === "set" ? m.reset_set_title() : m.reset_title();
 
   React.useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -110,8 +107,8 @@ export function ForgotPasswordForm({
         }
 
         toast.add({
-          title: "Password updated",
-          description: "Your password was updated. Log in again with your new password.",
+          title: m.reset_done_title(),
+          description: m.reset_done_description(),
           type: "success",
         });
         await navigate({ to: getPostPasswordResetRedirect() });
@@ -126,12 +123,12 @@ export function ForgotPasswordForm({
     setInfoMessage(null);
 
     if (resendCooldown > 0) {
-      setFormError(`Please wait ${resendCooldown} seconds before requesting another code.`);
+      setFormError(m.code_wait({ seconds: resendCooldown }));
       return;
     }
 
     if (!turnstileToken) {
-      setFormError("Please complete the security check to request a reset code.");
+      setFormError(m.security_check_required());
       return;
     }
 
@@ -163,47 +160,114 @@ export function ForgotPasswordForm({
   };
 
   return (
-    <Card className={cn(className)} {...props}>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>
-          {step === "request"
-            ? "Enter your login email to request a verification code."
-            : "Enter the code from your email and choose a new password."}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            form.handleSubmit();
-          }}
-        >
-          <FieldGroup>
-            {formError ? (
-              <Alert variant="destructive">
-                <CircleAlertIcon />
-                <AlertTitle>{formError}</AlertTitle>
-              </Alert>
-            ) : infoMessage ? (
-              <Alert variant="info">
-                <AlertTitle>{infoMessage}</AlertTitle>
-              </Alert>
-            ) : null}
+    <FlowPage
+      title={title}
+      description={
+        step === "request" ? m.reset_request_description() : m.reset_complete_description()
+      }
+    >
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          form.handleSubmit();
+        }}
+      >
+        <FieldGroup>
+          {formError ? (
+            <Alert variant="destructive">
+              <CircleAlertIcon />
+              <AlertTitle>{formError}</AlertTitle>
+            </Alert>
+          ) : infoMessage ? (
+            <Alert variant="info">
+              <AlertTitle>{infoMessage}</AlertTitle>
+            </Alert>
+          ) : null}
 
-            {step === "request" && (
-              <form.Field name="email">
+          {step === "request" && (
+            <form.Field name="email">
+              {(field) => (
+                <Field data-invalid={field.state.meta.errors.length > 0 ? true : undefined}>
+                  <FieldLabel htmlFor="reset-email">{m.field_email()}</FieldLabel>
+                  <Input
+                    id="reset-email"
+                    name={field.name}
+                    type="email"
+                    autoComplete="email"
+                    placeholder="you@example.com"
+                    value={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={(event) => {
+                      setFormError(null);
+                      field.handleChange(event.target.value);
+                    }}
+                    aria-invalid={field.state.meta.errors.length > 0}
+                  />
+                  <FieldError errors={field.state.meta.errors} />
+                </Field>
+              )}
+            </form.Field>
+          )}
+
+          {step === "complete" && (
+            <>
+              <form.Field name="otp">
                 {(field) => (
                   <Field data-invalid={field.state.meta.errors.length > 0 ? true : undefined}>
-                    <FieldLabel htmlFor="reset-email">Login email</FieldLabel>
+                    <FieldLabel htmlFor="reset-otp">{m.code_label()}</FieldLabel>
+                    <div className="flex justify-center py-1">
+                      <CodeInput
+                        id="reset-otp"
+                        name={field.name}
+                        value={field.state.value}
+                        onBlur={field.handleBlur}
+                        onChange={(value) => {
+                          setFormError(null);
+                          field.handleChange(value);
+                        }}
+                        aria-invalid={field.state.meta.errors.length > 0}
+                      />
+                    </div>
+                    <FieldDescription className="text-center">{m.code_validity()}</FieldDescription>
+                    <FieldError className="text-center" errors={field.state.meta.errors} />
+                  </Field>
+                )}
+              </form.Field>
+
+              <form.Field name="password">
+                {(field) => (
+                  <Field data-invalid={field.state.meta.errors.length > 0 ? true : undefined}>
+                    <FieldLabel htmlFor="new-password">{m.reset_new_password()}</FieldLabel>
                     <Input
-                      id="reset-email"
+                      id="new-password"
                       name={field.name}
-                      type="email"
-                      autoComplete="email"
-                      placeholder="you@example.com"
+                      type="password"
+                      autoComplete="new-password"
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(event) => {
+                        setFormError(null);
+                        field.handleChange(event.target.value);
+                      }}
+                      aria-invalid={field.state.meta.errors.length > 0}
+                    />
+                    <FieldDescription>{m.reset_password_hint()}</FieldDescription>
+                    <FieldError errors={field.state.meta.errors} />
+                  </Field>
+                )}
+              </form.Field>
+
+              <form.Field name="confirmPassword">
+                {(field) => (
+                  <Field data-invalid={field.state.meta.errors.length > 0 ? true : undefined}>
+                    <FieldLabel htmlFor="confirm-password">{m.reset_confirm_password()}</FieldLabel>
+                    <Input
+                      id="confirm-password"
+                      name={field.name}
+                      type="password"
+                      autoComplete="new-password"
                       value={field.state.value}
                       onBlur={field.handleBlur}
                       onChange={(event) => {
@@ -216,151 +280,64 @@ export function ForgotPasswordForm({
                   </Field>
                 )}
               </form.Field>
-            )}
+            </>
+          )}
 
-            {step === "complete" && (
-              <>
-                <form.Field name="otp">
-                  {(field) => (
-                    <Field data-invalid={field.state.meta.errors.length > 0 ? true : undefined}>
-                      <FieldLabel htmlFor="reset-otp">Password reset code</FieldLabel>
-                      <div className="flex justify-center py-1">
-                        <InputOTP
-                          id="reset-otp"
-                          name={field.name}
-                          maxLength={6}
-                          pattern={REGEXP_ONLY_DIGITS}
-                          autoComplete="one-time-code"
-                          value={field.state.value}
-                          onBlur={field.handleBlur}
-                          onChange={(value) => {
-                            setFormError(null);
-                            field.handleChange(value);
-                          }}
-                          aria-invalid={field.state.meta.errors.length > 0}
-                        >
-                          <InputOTPGroup>
-                            <InputOTPSlot index={0} />
-                            <InputOTPSlot index={1} />
-                            <InputOTPSlot index={2} />
-                            <InputOTPSlot index={3} />
-                            <InputOTPSlot index={4} />
-                            <InputOTPSlot index={5} />
-                          </InputOTPGroup>
-                        </InputOTP>
-                      </div>
-                      <FieldDescription className="text-center">
-                        Code is valid for 5 minutes.
-                      </FieldDescription>
-                      <FieldError className="text-center" errors={field.state.meta.errors} />
-                    </Field>
-                  )}
-                </form.Field>
+          <div className="flex flex-col gap-4">
+            <Turnstile
+              ref={turnstileRef}
+              action="password-reset-request"
+              onSuccess={setTurnstileToken}
+              onExpire={() => setTurnstileToken(null)}
+              onError={() => {
+                setTurnstileToken(null);
+                setFormError(m.security_check_failed());
+              }}
+            />
 
-                <form.Field name="password">
-                  {(field) => (
-                    <Field data-invalid={field.state.meta.errors.length > 0 ? true : undefined}>
-                      <FieldLabel htmlFor="new-password">New password</FieldLabel>
-                      <Input
-                        id="new-password"
-                        name={field.name}
-                        type="password"
-                        autoComplete="new-password"
-                        value={field.state.value}
-                        onBlur={field.handleBlur}
-                        onChange={(event) => {
-                          setFormError(null);
-                          field.handleChange(event.target.value);
-                        }}
-                        aria-invalid={field.state.meta.errors.length > 0}
-                      />
-                      <FieldDescription>Must be between 8 and 128 characters.</FieldDescription>
-                      <FieldError errors={field.state.meta.errors} />
-                    </Field>
-                  )}
-                </form.Field>
-
-                <form.Field name="confirmPassword">
-                  {(field) => (
-                    <Field data-invalid={field.state.meta.errors.length > 0 ? true : undefined}>
-                      <FieldLabel htmlFor="confirm-password">Confirm new password</FieldLabel>
-                      <Input
-                        id="confirm-password"
-                        name={field.name}
-                        type="password"
-                        autoComplete="new-password"
-                        value={field.state.value}
-                        onBlur={field.handleBlur}
-                        onChange={(event) => {
-                          setFormError(null);
-                          field.handleChange(event.target.value);
-                        }}
-                        aria-invalid={field.state.meta.errors.length > 0}
-                      />
-                      <FieldError errors={field.state.meta.errors} />
-                    </Field>
-                  )}
-                </form.Field>
-              </>
-            )}
-
-            <div className="flex flex-col gap-4">
-              <Turnstile
-                ref={turnstileRef}
-                action="password-reset-request"
-                onSuccess={setTurnstileToken}
-                onExpire={() => setTurnstileToken(null)}
-                onError={() => {
-                  setTurnstileToken(null);
-                  setFormError("Security verification encountered an error. Please try again.");
-                }}
-              />
-
-              {step === "request" ? (
+            {step === "request" ? (
+              <form.Subscribe selector={(state) => state.isSubmitting}>
+                {(isSubmitting) => (
+                  <Button
+                    type="submit"
+                    loading={isSubmitting || isRequesting}
+                    disabled={!turnstileToken || isSubmitting || isRequesting}
+                  >
+                    {m.reset_send_code()}
+                  </Button>
+                )}
+              </form.Subscribe>
+            ) : (
+              <div className="flex flex-col gap-2.5">
                 <form.Subscribe selector={(state) => state.isSubmitting}>
                   {(isSubmitting) => (
-                    <Button
-                      type="submit"
-                      loading={isSubmitting || isRequesting}
-                      disabled={!turnstileToken || isSubmitting || isRequesting}
-                    >
-                      Send reset code
+                    <Button type="submit" loading={isSubmitting} disabled={isSubmitting}>
+                      {action === "set" ? m.reset_set_title() : m.reset_title()}
                     </Button>
                   )}
                 </form.Subscribe>
-              ) : (
-                <div className="flex flex-col gap-2.5">
-                  <form.Subscribe selector={(state) => state.isSubmitting}>
-                    {(isSubmitting) => (
-                      <Button type="submit" loading={isSubmitting} disabled={isSubmitting}>
-                        {action === "set" ? "Set password" : "Reset password"}
-                      </Button>
-                    )}
-                  </form.Subscribe>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    loading={isRequesting}
-                    disabled={!turnstileToken || isRequesting || resendCooldown > 0}
-                    onClick={() => handleRequestCode(form.getFieldValue("email"))}
-                  >
-                    {resendCooldown > 0
-                      ? `Send another code (${resendCooldown}s)`
-                      : "Send another code"}
-                  </Button>
-                </div>
-              )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  loading={isRequesting}
+                  disabled={!turnstileToken || isRequesting || resendCooldown > 0}
+                  onClick={() => handleRequestCode(form.getFieldValue("email"))}
+                >
+                  {resendCooldown > 0
+                    ? m.code_resend_wait({ seconds: resendCooldown })
+                    : m.code_resend()}
+                </Button>
+              </div>
+            )}
 
-              <FieldDescription className="text-center">
-                Back to{" "}
-                <Link to="/login" className="underline underline-offset-4 hover:text-primary">
-                  Log in
-                </Link>
-              </FieldDescription>
-            </div>
-          </FieldGroup>
-        </form>
-      </CardContent>
-    </Card>
+            <FieldDescription className="text-center">
+              <Link to="/login" className="underline underline-offset-4 hover:text-primary">
+                {m.back_to_sign_in()}
+              </Link>
+            </FieldDescription>
+          </div>
+        </FieldGroup>
+      </form>
+    </FlowPage>
   );
 }

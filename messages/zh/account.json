@@ -1,0 +1,23 @@
+{
+  "invalid_name_required": "请输入名称",
+  "invalid_name_long": "名称最多 {max} 个字符",
+  "invalid_name_whitespace": "名称首尾不能有空格",
+  "invalid_avatar_long": "头像网址最多 {max} 个字符",
+  "invalid_avatar_url": "头像必须是有效的 HTTPS 网址",
+  "invalid_avatar_whitespace": "头像网址首尾不能有空格",
+  "invalid_avatar_signup": "注册时不能设置头像",
+  "invalid_passkey_name_long": "通行密钥名称最多 {max} 个字符",
+  "invalid_totp": "请输入验证器应用中的 6 位验证码",
+  "last_method": "移除最后一种登录方式前，请先添加其他登录方式。",
+  "error_methods": "无法更新登录方式，请重试。",
+  "error_identity_taken": "此 {provider} 身份已关联到其他账户。",
+  "error_identity_link": "已关联 {provider} 身份，或关联未能完成。",
+  "error_identity_unverified": "关联前请先在 {provider} 中验证主邮箱。",
+  "error_profile": "无法更新资料，请重试。",
+  "error_not_fresh": "更改此安全设置前，请重新登录。",
+  "error_current_password": "当前密码不正确。",
+  "error_totp": "验证码无效。请输入验证器应用当前显示的验证码。",
+  "error_two_factor_enabled": "双重验证已启用，请刷新页面。",
+  "error_two_factor_disabled": "双重验证已停用，请刷新页面。",
+  "error_session_gone": "该会话已失效，请刷新页面。"
+}

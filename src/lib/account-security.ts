@@ -1,13 +1,17 @@
 import * as v from "valibot";
+import { m } from "@/paraglide/messages";
 
 export const passwordConfirmationSchema = v.object({
-  password: v.pipe(v.string("Password is required"), v.nonEmpty("Password is required")),
+  password: v.pipe(
+    v.string(() => m.invalid_password_required()),
+    v.nonEmpty(() => m.invalid_password_required()),
+  ),
 });
 
 export const totpVerificationSchema = v.object({
   code: v.pipe(
-    v.string("Authenticator code is required"),
-    v.regex(/^\d{6}$/, "Enter the 6-digit code from your Authenticator App"),
+    v.string(() => m.invalid_totp()),
+    v.regex(/^\d{6}$/, () => m.invalid_totp()),
   ),
 });
 
@@ -34,25 +38,25 @@ export function accountSecurityError(error: unknown, fallback: string): string {
   const code = accountSecurityErrorCode(error);
 
   if (code === "INVALID_PASSWORD" || code === "INVALID_EMAIL_OR_PASSWORD") {
-    return "The current password is incorrect.";
+    return m.error_current_password();
   }
   if (code === "SESSION_NOT_FRESH") {
-    return "Sign in again before changing this security setting.";
+    return m.error_not_fresh();
   }
   if (code === "INVALID_CODE") {
-    return "The Authenticator code is invalid. Try the current code from your app.";
+    return m.error_totp();
   }
   if (code === "TWO_FACTOR_ALREADY_ENABLED") {
-    return "Two-Factor Authentication is already enabled. Refresh this page.";
+    return m.error_two_factor_enabled();
   }
   if (code === "TWO_FACTOR_NOT_ENABLED") {
-    return "Two-Factor Authentication is no longer enabled. Refresh this page.";
+    return m.error_two_factor_disabled();
   }
   if (code === "ACCOUNT_SESSION_NOT_FOUND") {
-    return "That Session is no longer active. Refresh this page.";
+    return m.error_session_gone();
   }
   if (code === "TOO_MANY_REQUESTS" || code === "RATE_LIMITED") {
-    return "Too many requests. Wait a moment and try again.";
+    return m.error_rate_limited();
   }
 
   return fallback;

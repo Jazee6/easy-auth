@@ -1307,7 +1307,7 @@ describe("Passkey integration and security policy", () => {
       "Device verification (PIN or biometrics) is required.",
     );
     expect(translatePasskeyError({ code: "SESSION_NOT_FRESH" })).toBe(
-      "Recent sign-in required. Please sign in again to continue.",
+      "Sign in again before changing this security setting.",
     );
   });
 });

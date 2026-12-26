@@ -11,6 +11,7 @@ import { passkeyClient } from "@better-auth/passkey/client";
 import { getPostLogoutRedirect } from "./auth-policy";
 import { getOAuthContinuationPayload, type PendingOAuthContinuation } from "./oauth-policy";
 import { getTwoFactorChallengeUrl } from "./two-factor-challenge";
+import { m } from "@/paraglide/messages";
 
 export const authClient = createAuthClient({
   plugins: [
@@ -58,7 +59,7 @@ export async function continuePendingOAuth(options?: PendingOAuthContinuation): 
 export async function submitOAuthConsent(accept: boolean): Promise<string | null> {
   const result = await authClient.oauth2.consent({ accept });
   if (!result.error && isRedirecting(result.data)) return null;
-  return result.error?.message ?? "Unable to complete authorization.";
+  return m.consent_error();
 }
 
 /**

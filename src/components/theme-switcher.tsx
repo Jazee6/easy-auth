@@ -10,6 +10,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { m } from "@/paraglide/messages";
 
 export function ThemeSwitcher() {
   const { theme, setTheme } = useTheme();
@@ -18,7 +19,7 @@ export function ThemeSwitcher() {
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button variant="ghost" size="icon" aria-label="Change color theme">
+          <Button variant="ghost" size="icon" aria-label={m.theme_label()}>
             <SunMoonIcon />
           </Button>
         }
@@ -32,15 +33,15 @@ export function ThemeSwitcher() {
         >
           <DropdownMenuRadioItem value="light">
             <SunIcon />
-            Light
+            {m.theme_light()}
           </DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="dark">
             <MoonIcon />
-            Dark
+            {m.theme_dark()}
           </DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="system">
             <LaptopIcon />
-            System
+            {m.theme_system()}
           </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>

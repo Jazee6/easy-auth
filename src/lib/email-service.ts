@@ -1,8 +1,10 @@
 import { Resend } from "resend";
 import * as React from "react";
 
-import { PasswordResetEmail } from "../emails/password-reset-email";
-import { VerificationEmail } from "../emails/verification-email";
+import { AuthCodeEmail } from "../emails/auth-code-email";
+import { htmlLang } from "./interface-language";
+import { m } from "@/paraglide/messages";
+import { getLocale } from "@/paraglide/runtime";
 
 export type AuthEmailPurpose = "email-verification" | "password-reset";
 
@@ -20,25 +22,25 @@ export interface ResendEmailConfig {
   from?: string;
 }
 
+/** Follows the interface language of the request that asked for the email. */
 export function getAuthEmailContent(message: AuthEmailMessage): {
   subject: string;
   react: React.ReactElement;
 } {
-  const props = {
-    otp: message.otp,
-    expiresInMinutes: message.expiresInMinutes ?? 5,
-  };
-
-  if (message.purpose === "password-reset") {
-    return {
-      subject: "Your Easy Auth password reset code",
-      react: React.createElement(PasswordResetEmail, props),
-    };
-  }
+  const isReset = message.purpose === "password-reset";
+  const subject = isReset ? m.email_reset_subject() : m.email_verify_subject();
 
   return {
-    subject: "Your Easy Auth verification code",
-    react: React.createElement(VerificationEmail, props),
+    subject,
+    react: React.createElement(AuthCodeEmail, {
+      lang: htmlLang[getLocale()],
+      otp: message.otp,
+      preview: `${subject}: ${message.otp}`,
+      heading: isReset ? m.email_reset_heading() : m.email_verify_heading(),
+      body: isReset ? m.email_reset_body() : m.email_verify_body(),
+      validity: m.email_validity({ minutes: message.expiresInMinutes ?? 5 }),
+      notice: m.email_ignore(),
+    }),
   };
 }
 

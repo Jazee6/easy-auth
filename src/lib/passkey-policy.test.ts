@@ -97,10 +97,10 @@ describe("passkey-policy", () => {
   describe("translatePasskeyError", () => {
     it("translates known security and lifecycle errors", () => {
       expect(translatePasskeyError({ code: "SESSION_NOT_FRESH" })).toBe(
-        "Recent sign-in required. Please sign in again to continue.",
+        "Sign in again before changing this security setting.",
       );
       expect(translatePasskeyError({ code: "CANNOT_DELETE_LAST_METHOD" })).toBe(
-        "You cannot remove your final sign-in method.",
+        "Add another sign-in method before removing your last one.",
       );
       expect(translatePasskeyError({ code: "USER_VERIFICATION_REQUIRED" })).toBe(
         "Device verification (PIN or biometrics) is required.",
@@ -109,7 +109,7 @@ describe("passkey-policy", () => {
         "This account has been banned.",
       );
       expect(translatePasskeyError({ code: "EMAIL_NOT_VERIFIED" })).toBe(
-        "Please verify your email address to continue.",
+        "Verify your email address to continue.",
       );
       expect(translatePasskeyError({ code: "PREVIOUSLY_REGISTERED" })).toBe(
         "This passkey has already been registered.",
@@ -117,8 +117,10 @@ describe("passkey-policy", () => {
     });
 
     it("falls back gracefully for unknown or empty errors", () => {
-      expect(translatePasskeyError(null)).toBe("Passkey operation failed. Please try again.");
-      expect(translatePasskeyError("Custom error message")).toBe("Custom error message");
+      expect(translatePasskeyError(null)).toBe("The passkey could not be used. Please try again.");
+      expect(translatePasskeyError("Custom error message")).toBe(
+        "The passkey could not be used. Please try again.",
+      );
     });
   });
 

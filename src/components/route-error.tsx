@@ -10,6 +10,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { m } from "@/paraglide/messages";
 
 interface RouteErrorProps {
   title?: string;
@@ -19,8 +20,8 @@ interface RouteErrorProps {
 }
 
 export function RouteError({
-  title = "Something went wrong",
-  description = "This page could not be loaded. Please try again.",
+  title = m.route_error_title(),
+  description = m.route_error_description(),
   action = "retry",
 }: RouteErrorProps) {
   const router = useRouter();
@@ -37,10 +38,10 @@ export function RouteError({
         </EmptyHeader>
         <EmptyContent>
           {action === "retry" ? (
-            <Button onClick={() => void router.invalidate()}>Try again</Button>
+            <Button onClick={() => void router.invalidate()}>{m.action_retry()}</Button>
           ) : (
             <Link data-slot="button" className={buttonVariants()} to="/">
-              Back to home
+              {m.action_home()}
             </Link>
           )}
         </EmptyContent>

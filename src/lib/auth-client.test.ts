@@ -53,7 +53,9 @@ describe("OAuth redirects back to the requesting application", () => {
 
   test("failures stay on the page", async () => {
     respond = () => Response.json({ message: "Consent expired" }, { status: 400 });
-    expect(await client.submitOAuthConsent(true)).toBe("Consent expired");
+    expect(await client.submitOAuthConsent(true)).toBe(
+      "Unable to complete authorization. Return to the application and try again.",
+    );
     const failure = await client.continuePendingOAuth().catch((error: unknown) => error);
     expect(failure).toEqual(new Error("Consent expired"));
     expect(navigations).toEqual([]);
@@ -61,7 +63,9 @@ describe("OAuth redirects back to the requesting application", () => {
 
   test("a response without a redirect is not treated as leaving", async () => {
     respond = () => Response.json({ redirect: false, url: callback });
-    expect(await client.submitOAuthConsent(true)).toBe("Unable to complete authorization.");
+    expect(await client.submitOAuthConsent(true)).toBe(
+      "Unable to complete authorization. Return to the application and try again.",
+    );
     expect(await client.continuePendingOAuth()).toBe(false);
     expect(navigations).toEqual([]);
   });

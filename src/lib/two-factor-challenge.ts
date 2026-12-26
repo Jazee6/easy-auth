@@ -1,12 +1,13 @@
 import * as v from "valibot";
 
 import { otpSchema } from "./auth-policy";
+import { m } from "@/paraglide/messages";
 
 const backupCodeSchema = v.pipe(
-  v.string("Backup Code is required"),
+  v.string(() => m.invalid_backup_code_required()),
   v.trim(),
-  v.nonEmpty("Backup Code is required"),
-  v.maxLength(128, "Backup Code is too long"),
+  v.nonEmpty(() => m.invalid_backup_code_required()),
+  v.maxLength(128, () => m.invalid_backup_code_long()),
 );
 
 export const twoFactorChallengeSchema = v.variant("method", [
@@ -60,28 +61,28 @@ export function resolveTwoFactorChallengeError(error: unknown): TwoFactorChallen
 
   if (code === "INVALID_CODE" || code === "INVALID_BACKUP_CODE") {
     return {
-      message: "The code is invalid or has already been used.",
+      message: m.error_two_factor_code(),
       restartRequired: false,
     };
   }
 
   if (code === "ACCOUNT_TEMPORARILY_LOCKED") {
     return {
-      message: "Two-Factor verification is temporarily locked. Try again later.",
+      message: m.error_two_factor_locked(),
       restartRequired: false,
     };
   }
 
   if (code === "TOO_MANY_REQUESTS" || code === "RATE_LIMITED") {
     return {
-      message: "Too many requests. Wait a moment before trying again.",
+      message: m.error_rate_limited(),
       restartRequired: false,
     };
   }
 
   if (code === "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE") {
     return {
-      message: "Too many invalid attempts. Restart login to try again.",
+      message: m.error_two_factor_attempts(),
       restartRequired: true,
     };
   }
@@ -93,13 +94,13 @@ export function resolveTwoFactorChallengeError(error: unknown): TwoFactorChallen
     code === "TWO_FACTOR_NOT_ENABLED"
   ) {
     return {
-      message: "This verification request is no longer valid. Restart login.",
+      message: m.error_two_factor_expired(),
       restartRequired: true,
     };
   }
 
   return {
-    message: "Unable to verify the code. Restart login and try again.",
+    message: m.error_two_factor_unknown(),
     restartRequired: true,
   };
 }

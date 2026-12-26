@@ -4,7 +4,6 @@ import { useForm } from "@tanstack/react-form";
 import { CircleAlertIcon, Fingerprint } from "lucide-react";
 import { WebAuthnAbortService } from "@simplewebauthn/browser";
 
-import { cn } from "@/lib/utils";
 import { authClient, continuePendingOAuth } from "@/lib/auth-client";
 import {
   getExternalIdentityProviderName,
@@ -25,14 +24,21 @@ import { useInstanceConfig } from "@/lib/instance-config";
 import { getPendingOAuthVerificationUrl } from "@/lib/oauth-policy";
 import { Button } from "@/components/ui/button";
 import { ExternalIdentityIcon } from "@/components/external-identity-icon";
-import { LegalLinks } from "@/components/legal-links";
+import { FlowPage } from "@/components/flow-page";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldSeparator,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { m } from "@/paraglide/messages";
 
-interface LoginFormProps extends React.ComponentProps<"div"> {
+interface LoginFormProps {
   oauthError?: string;
   oauthProvider?: ExternalIdentityProvider;
   returnTo?: string;
@@ -46,16 +52,14 @@ function LastUsedBadge({
   lastUsedMethod: string | null;
 }) {
   if (method !== lastUsedMethod) return null;
-  return <Badge variant="secondary">Last used</Badge>;
+  return (
+    <Badge variant="secondary" className="absolute -top-2.5 right-2 border-border">
+      {m.login_last_used()}
+    </Badge>
+  );
 }
 
-export function LoginForm({
-  oauthError,
-  oauthProvider,
-  returnTo,
-  className,
-  ...props
-}: LoginFormProps) {
+export function LoginForm({ oauthError, oauthProvider, returnTo }: LoginFormProps) {
   const navigate = useNavigate();
   const { externalIdentityProviders, isRegistrationOpen } = useInstanceConfig();
   const [formError, setFormError] = useState<string | null>(() =>
@@ -250,155 +254,152 @@ export function LoginForm({
   });
 
   return (
-    <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card>
-        <CardHeader>
-          <CardTitle>Login to Easy Auth</CardTitle>
-          <CardDescription>Enter your email and password below to log in</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form
-            noValidate
-            onSubmit={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              form.handleSubmit();
-            }}
-          >
-            <FieldGroup>
-              {formError && (
-                <Alert variant="destructive">
-                  <CircleAlertIcon />
-                  <AlertTitle>{formError}</AlertTitle>
-                </Alert>
-              )}
+    <FlowPage title={m.login_title()}>
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          form.handleSubmit();
+        }}
+      >
+        <FieldGroup>
+          {formError && (
+            <Alert variant="destructive">
+              <CircleAlertIcon />
+              <AlertTitle>{formError}</AlertTitle>
+            </Alert>
+          )}
 
-              <form.Field name="email">
-                {(field) => (
-                  <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
-                    <FieldLabel htmlFor="email">Email</FieldLabel>
-                    <Input
-                      id="email"
-                      name={field.name}
-                      type="email"
-                      autoComplete="username webauthn"
-                      placeholder="you@example.com"
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onChange={(e) => {
-                        setFormError(null);
-                        field.handleChange(e.target.value);
-                      }}
-                      aria-invalid={field.state.meta.errors.length > 0}
-                    />
-                    <FieldError errors={field.state.meta.errors} />
-                  </Field>
-                )}
-              </form.Field>
+          <form.Field name="email">
+            {(field) => (
+              <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
+                <FieldLabel htmlFor="email">{m.field_email()}</FieldLabel>
+                <Input
+                  id="email"
+                  name={field.name}
+                  type="email"
+                  autoComplete="username webauthn"
+                  placeholder="you@example.com"
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => {
+                    setFormError(null);
+                    field.handleChange(e.target.value);
+                  }}
+                  aria-invalid={field.state.meta.errors.length > 0}
+                />
+                <FieldError errors={field.state.meta.errors} />
+              </Field>
+            )}
+          </form.Field>
 
-              <form.Field name="password">
-                {(field) => (
-                  <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
-                    <div className="flex items-center justify-between">
-                      <FieldLabel htmlFor="password">Password</FieldLabel>
-                      <Link
-                        to="/forgot-password"
-                        className="text-xs underline-offset-4 hover:underline"
-                      >
-                        Forgot password?
-                      </Link>
-                    </div>
-                    <Input
-                      id="password"
-                      name={field.name}
-                      type="password"
-                      autoComplete="current-password"
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onChange={(e) => {
-                        setFormError(null);
-                        field.handleChange(e.target.value);
-                      }}
-                      aria-invalid={field.state.meta.errors.length > 0}
-                    />
-                    <FieldError errors={field.state.meta.errors} />
-                  </Field>
-                )}
-              </form.Field>
+          <form.Field name="password">
+            {(field) => (
+              <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
+                <div className="flex items-center justify-between">
+                  <FieldLabel htmlFor="password">{m.field_password()}</FieldLabel>
+                  <Link
+                    to="/forgot-password"
+                    className="text-xs underline-offset-4 hover:underline"
+                  >
+                    {m.login_forgot_password()}
+                  </Link>
+                </div>
+                <Input
+                  id="password"
+                  name={field.name}
+                  type="password"
+                  autoComplete="current-password"
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => {
+                    setFormError(null);
+                    field.handleChange(e.target.value);
+                  }}
+                  aria-invalid={field.state.meta.errors.length > 0}
+                />
+                <FieldError errors={field.state.meta.errors} />
+              </Field>
+            )}
+          </form.Field>
 
-              <form.Subscribe selector={(state) => state.isSubmitting}>
-                {(isSubmitting) => (
-                  <Field>
-                    <Button
-                      type="submit"
-                      loading={isSubmitting}
-                      disabled={isSubmitting || pendingProvider !== null || isPasskeyPending}
+          <form.Subscribe selector={(state) => state.isSubmitting}>
+            {(isSubmitting) => (
+              <Field className="gap-5">
+                <Button
+                  type="submit"
+                  className="relative"
+                  loading={isSubmitting}
+                  disabled={isSubmitting || pendingProvider !== null || isPasskeyPending}
+                >
+                  {m.action_sign_in()}
+                  <LastUsedBadge method="email" lastUsedMethod={lastUsedLoginMethod} />
+                </Button>
+                <FieldSeparator>{m.action_use_another_method()}</FieldSeparator>
+                <div className="grid grid-cols-2 gap-3">
+                  <Button
+                    variant="outline"
+                    type="button"
+                    className="relative col-span-2"
+                    loading={isPasskeyPending}
+                    aria-describedby={
+                      !isWebAuthnSupported ? "passkey-unsupported-explanation" : undefined
+                    }
+                    disabled={
+                      isSubmitting ||
+                      pendingProvider !== null ||
+                      isPasskeyPending ||
+                      !isWebAuthnSupported
+                    }
+                    onClick={signInWithPasskey}
+                  >
+                    <Fingerprint />
+                    {m.passkey()}
+                    <LastUsedBadge method="passkey" lastUsedMethod={lastUsedLoginMethod} />
+                  </Button>
+                  {!isWebAuthnSupported && (
+                    <p
+                      id="passkey-unsupported-explanation"
+                      className="col-span-2 text-center text-xs text-muted-foreground"
+                      role="status"
                     >
-                      Login
-                      <LastUsedBadge method="email" lastUsedMethod={lastUsedLoginMethod} />
-                    </Button>
+                      {m.login_passkey_unsupported()}
+                    </p>
+                  )}
+                  {externalIdentityProviders.map((provider) => (
                     <Button
+                      key={provider}
                       variant="outline"
                       type="button"
-                      loading={isPasskeyPending}
-                      aria-describedby={
-                        !isWebAuthnSupported ? "passkey-unsupported-explanation" : undefined
-                      }
-                      disabled={
-                        isSubmitting ||
-                        pendingProvider !== null ||
-                        isPasskeyPending ||
-                        !isWebAuthnSupported
-                      }
-                      onClick={signInWithPasskey}
+                      className="relative only-of-type:col-span-2"
+                      loading={pendingProvider === provider}
+                      disabled={isSubmitting || pendingProvider !== null || isPasskeyPending}
+                      onClick={() => signInWithExternalIdentity(provider)}
                     >
-                      <Fingerprint />
-                      Sign in with Passkey
-                      <LastUsedBadge method="passkey" lastUsedMethod={lastUsedLoginMethod} />
+                      <ExternalIdentityIcon provider={provider} />
+                      {getExternalIdentityProviderName(provider)}
+                      <LastUsedBadge method={provider} lastUsedMethod={lastUsedLoginMethod} />
                     </Button>
-                    {!isWebAuthnSupported && (
-                      <p
-                        id="passkey-unsupported-explanation"
-                        className="text-xs text-muted-foreground text-center"
-                        role="status"
-                      >
-                        Passkeys are not supported in this browser.
-                      </p>
-                    )}
-                    {externalIdentityProviders.map((provider) => (
-                      <Button
-                        key={provider}
-                        variant="outline"
-                        type="button"
-                        loading={pendingProvider === provider}
-                        disabled={isSubmitting || pendingProvider !== null || isPasskeyPending}
-                        onClick={() => signInWithExternalIdentity(provider)}
-                      >
-                        <ExternalIdentityIcon provider={provider} />
-                        Continue with {getExternalIdentityProviderName(provider)}
-                        <LastUsedBadge method={provider} lastUsedMethod={lastUsedLoginMethod} />
-                      </Button>
-                    ))}
-                    {isRegistrationOpen && (
-                      <FieldDescription className="text-center">
-                        Don&apos;t have an account?{" "}
-                        <Link
-                          to="/signup"
-                          search={true}
-                          className="underline underline-offset-4 hover:text-primary"
-                        >
-                          Sign up
-                        </Link>
-                      </FieldDescription>
-                    )}
-                  </Field>
+                  ))}
+                </div>
+                {isRegistrationOpen && (
+                  <FieldDescription className="text-center">
+                    {m.login_no_account()}{" "}
+                    <Link
+                      to="/signup"
+                      search={true}
+                      className="underline underline-offset-4 hover:text-primary"
+                    >
+                      {m.login_create_account()}
+                    </Link>
+                  </FieldDescription>
                 )}
-              </form.Subscribe>
-            </FieldGroup>
-          </form>
-        </CardContent>
-      </Card>
-      <LegalLinks />
-    </div>
+              </Field>
+            )}
+          </form.Subscribe>
+        </FieldGroup>
+      </form>
+    </FlowPage>
   );
 }

@@ -71,17 +71,17 @@ describe("Two-Factor challenge error policy", () => {
 
   test("distinguishes lockout and throttling without exposing internals", () => {
     expect(resolveTwoFactorChallengeError({ code: "ACCOUNT_TEMPORARILY_LOCKED" })).toEqual({
-      message: "Two-Factor verification is temporarily locked. Try again later.",
+      message: "Two-factor authentication is temporarily locked. Try again later.",
       restartRequired: false,
     });
     for (const error of [{ code: "TOO_MANY_REQUESTS" }, { status: 429 }]) {
       expect(resolveTwoFactorChallengeError(error)).toEqual({
-        message: "Too many requests. Wait a moment before trying again.",
+        message: "Too many requests. Wait a moment and try again.",
         restartRequired: false,
       });
     }
     expect(resolveTwoFactorChallengeError(new Error("secret database detail"))).toEqual({
-      message: "Unable to verify the code. Restart login and try again.",
+      message: "Unable to verify the code. Start over and try again.",
       restartRequired: true,
     });
   });

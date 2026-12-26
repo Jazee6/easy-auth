@@ -37,8 +37,6 @@ import {
   validateExternalIdentity,
   verifyEmailFormSchema,
 } from "./auth-policy";
-import { PasswordResetEmail } from "../emails/password-reset-email";
-import { VerificationEmail } from "../emails/verification-email";
 import {
   createResendEmailSender,
   deliverAuthEmail,
@@ -46,6 +44,7 @@ import {
   scheduleBackgroundTask,
   type AuthEmailMessage,
 } from "./email-service";
+import { getLocale, overwriteGetLocale } from "@/paraglide/runtime";
 
 describe("auth-policy", () => {
   describe("email normalization and initial name derivation", () => {
@@ -171,7 +170,7 @@ describe("auth-policy", () => {
 
     it("uses one non-enumerating success response for reset code requests", () => {
       expect(getPasswordResetRequestSuccessMessage()).toBe(
-        "If an account exists for this email, a password reset code has been sent. Check your inbox before continuing.",
+        "If an account uses this email, we have sent it a code.",
       );
     });
 
@@ -367,7 +366,7 @@ describe("auth-policy", () => {
           " Alice+Demo@Example.COM ",
         ),
       ).toEqual({
-        message: "Please verify your email address to continue.",
+        message: "Verify your email address to continue.",
         destination: {
           to: "/verify-email",
           search: { email: "alice+demo@example.com" },
@@ -496,7 +495,7 @@ describe("auth-policy", () => {
         "Verify your primary email in Google before signing in.",
       );
       expect(translateExternalIdentityOauthError("google", "account_not_linked")).toBe(
-        "An account already exists with this email. Log in with an existing sign-in method, then link Google from Sign-in methods.",
+        "An account already uses this email. Sign in with an existing method, then link Google in Security.",
       );
       expect(translateExternalIdentityOauthError("github", "raw_provider_failure")).toBe(
         "Unable to sign in with GitHub. Please try again.",
@@ -541,7 +540,7 @@ describe("auth-policy", () => {
           isLinked: true,
           accountId: "google-1",
           canUnlink: false,
-          unlinkReason: "Add another sign-in method before unlinking your final sign-in method.",
+          unlinkReason: "Add another sign-in method before removing your last one.",
         },
         github: {
           isEnabled: true,
@@ -611,7 +610,7 @@ describe("auth-policy", () => {
         "A Google identity is already linked, or the link could not be completed.",
       );
       expect(translateSignInMethodsError("github", "FAILED_TO_UNLINK_LAST_ACCOUNT")).toBe(
-        "Add another sign-in method before unlinking your final sign-in method.",
+        "Add another sign-in method before removing your last one.",
       );
       expect(translateSignInMethodsError(undefined, "provider_raw_error")).toBe(
         "Unable to update sign-in methods. Please try again.",
@@ -633,75 +632,77 @@ describe("auth-policy", () => {
 
     it("maps duplicate registration or signup failure to generic error message", () => {
       expect(translateAuthError("USER_ALREADY_EXISTS", "signup")).toBe(
-        "Unable to create account with provided details",
+        "Unable to create an account with these details.",
       );
       expect(translateAuthError("EMAIL_CANNOT_BE_USED", "signup")).toBe(
-        "Unable to create account with provided details",
+        "Unable to create an account with these details.",
       );
       expect(translateAuthError(new Error("Database error"), "signup")).toBe(
-        "Unable to create account with provided details",
+        "Unable to create an account with these details.",
       );
     });
 
     it("translates unverified email outcome to actionable verification guidance", () => {
       expect(translateAuthError("EMAIL_NOT_VERIFIED", "login")).toBe(
-        "Please verify your email address to continue.",
+        "Verify your email address to continue.",
       );
     });
 
     it("translates OTP error codes to stable user-facing messages", () => {
       expect(translateAuthError("INVALID_OTP", "verify-email")).toBe(
-        "Invalid verification code. Please check and try again.",
+        "Invalid verification code. Check the code and try again.",
       );
       expect(translateAuthError("OTP_EXPIRED", "verify-email")).toBe(
-        "Verification code has expired. Please request a new code.",
+        "The verification code has expired. Request a new code.",
       );
       expect(translateAuthError("TOO_MANY_ATTEMPTS", "verify-email")).toBe(
-        "Too many invalid attempts. Please request a new code.",
+        "Too many invalid attempts. Request a new code.",
       );
       expect(translateAuthError("TOO_MANY_REQUESTS", "resend-otp")).toBe(
-        "Too many requests. Please wait a moment before trying again.",
+        "Too many requests. Wait a moment and try again.",
       );
       expect(translateAuthError("RATE_LIMITED", "resend-otp")).toBe(
-        "Too many requests. Please wait a moment before trying again.",
+        "Too many requests. Wait a moment and try again.",
       );
       expect(translateAuthError("INVALID_OTP", "reset-password")).toBe(
-        "Invalid verification code. Please check and try again.",
+        "Invalid verification code. Check the code and try again.",
       );
     });
 
     it("translates Captcha errors to security verification failure message", () => {
       expect(translateAuthError("CAPTCHA_VERIFICATION_FAILED", "signup")).toBe(
-        "Security verification failed. Please try again.",
+        "The security check failed. Please try again.",
       );
       expect(translateAuthError("VERIFICATION_FAILED", "signup")).toBe(
-        "Security verification failed. Please try again.",
+        "The security check failed. Please try again.",
       );
       expect(translateAuthError("MISSING_RESPONSE", "signup")).toBe(
-        "Security verification failed. Please try again.",
+        "The security check failed. Please try again.",
       );
       expect(translateAuthError("UNKNOWN_ERROR", "signup")).toBe(
-        "Security verification failed. Please try again.",
+        "The security check failed. Please try again.",
       );
       expect(translateAuthError("SERVICE_UNAVAILABLE", "signup")).toBe(
-        "Security verification failed. Please try again.",
+        "The security check failed. Please try again.",
       );
     });
 
     it("keeps password reset request and completion failures application-owned", () => {
       expect(translateAuthError("USER_NOT_FOUND", "request-password-reset")).toBe(
-        "Unable to send a reset code. Please try again.",
+        "Unable to send a code. Please try again.",
       );
       expect(translateAuthError("PASSWORD_TOO_SHORT", "reset-password")).toBe(
-        "Unable to reset password. Please check your details and try again.",
+        "Unable to reset your password. Check your details and try again.",
       );
     });
 
     it("maps profile update errors to a stable generic error message", () => {
       expect(translateProfileError(new Error("Database connection lost"))).toBe(
-        "Failed to update profile. Please try again.",
+        "Unable to update your profile. Please try again.",
       );
-      expect(translateProfileError("UNKNOWN")).toBe("Failed to update profile. Please try again.");
+      expect(translateProfileError("UNKNOWN")).toBe(
+        "Unable to update your profile. Please try again.",
+      );
     });
   });
 
@@ -748,38 +749,45 @@ describe("auth-policy", () => {
   });
 
   describe("email template and sender service seam", () => {
-    it("renders the OTP, five-minute validity, and unsolicited-request warning", () => {
-      const html = renderToStaticMarkup(VerificationEmail({ otp: "123456", expiresInMinutes: 5 }));
+    it("renders the code, its validity, and the unsolicited-request notice", () => {
+      for (const [purpose, subject, heading] of [
+        ["email-verification", "Your Easy Auth verification code", "Verify your email"],
+        ["password-reset", "Your Easy Auth password reset code", "Reset your password"],
+      ] as const) {
+        const content = getAuthEmailContent({
+          purpose,
+          to: "user@example.com",
+          otp: "123456",
+          expiresInMinutes: 5,
+        });
+        const html = renderToStaticMarkup(content.react);
 
-      expect(html).toContain("123456");
-      expect(html).toContain("valid for 5 minutes");
-      expect(html).toContain("If you did not request this verification code");
+        expect(content.subject).toBe(subject);
+        expect(html).toContain('lang="en"');
+        expect(html).toContain(heading);
+        expect(html).toContain("123456");
+        expect(html).toContain("valid for 5 minutes");
+        expect(html).toContain("If you did not request this email");
+      }
     });
 
-    it("renders the password reset OTP, validity, and unsolicited-request warning", () => {
-      const html = renderToStaticMarkup(PasswordResetEmail({ otp: "246810", expiresInMinutes: 5 }));
+    it("writes the email in the interface language of the request", () => {
+      const original = getLocale;
+      overwriteGetLocale(() => "zh");
+      try {
+        const content = getAuthEmailContent({
+          purpose: "password-reset",
+          to: "user@example.com",
+          otp: "123456",
+        });
+        const html = renderToStaticMarkup(content.react);
 
-      expect(html).toContain("246810");
-      expect(html).toContain("valid for 5 minutes");
-      expect(html).toContain("If you did not request a password reset");
-    });
-
-    it("selects separate verification and password reset templates", () => {
-      const verification = getAuthEmailContent({
-        purpose: "email-verification",
-        to: "user@example.com",
-        otp: "123456",
-      });
-      const passwordReset = getAuthEmailContent({
-        purpose: "password-reset",
-        to: "user@example.com",
-        otp: "654321",
-      });
-
-      expect(verification.subject).toBe("Your Easy Auth verification code");
-      expect(verification.react.type).toBe(VerificationEmail);
-      expect(passwordReset.subject).toBe("Your Easy Auth password reset code");
-      expect(passwordReset.react.type).toBe(PasswordResetEmail);
+        expect(content.subject).toBe("你的 Easy Auth 密码重置验证码");
+        expect(html).toContain('lang="zh-CN"');
+        expect(html).toContain("5 分钟内有效");
+      } finally {
+        overwriteGetLocale(original);
+      }
     });
 
     it("delivers through an injected deterministic sender", async () => {

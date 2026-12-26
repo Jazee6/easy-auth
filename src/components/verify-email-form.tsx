@@ -3,7 +3,6 @@ import { useNavigate, Link } from "@tanstack/react-router";
 import { useForm } from "@tanstack/react-form";
 import { CircleAlertIcon } from "lucide-react";
 
-import { cn } from "@/lib/utils";
 import { authClient, continuePendingOAuth } from "@/lib/auth-client";
 import {
   composeAuthRequestHeaders,
@@ -15,24 +14,20 @@ import {
 } from "@/lib/auth-policy";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertTitle } from "@/components/ui/alert";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
-import { REGEXP_ONLY_DIGITS } from "input-otp";
+import { CodeInput } from "@/components/code-input";
+import { FlowPage } from "@/components/flow-page";
+import { RichMessage } from "@/components/rich-message";
 import { Turnstile, type TurnstileRef } from "@/components/turnstile";
+import { m } from "@/paraglide/messages";
 
-export interface VerifyEmailFormProps extends React.ComponentProps<typeof Card> {
+export interface VerifyEmailFormProps {
   initialEmail?: string;
   /** Whether a code was just emailed; otherwise the visitor has to request one. */
   codeSent?: boolean;
 }
 
-export function VerifyEmailForm({
-  initialEmail = "",
-  codeSent = false,
-  className,
-  ...props
-}: VerifyEmailFormProps) {
+export function VerifyEmailForm({ initialEmail = "", codeSent = false }: VerifyEmailFormProps) {
   const navigate = useNavigate();
   const [formError, setFormError] = React.useState<string | null>(null);
   const [infoMessage, setInfoMessage] = React.useState<string | null>(null);
@@ -74,7 +69,7 @@ export function VerifyEmailForm({
       setInfoMessage(null);
 
       if (!normalizedEmail) {
-        setFormError("A valid login email is required to verify your email.");
+        setFormError(m.verify_email_missing());
         return;
       }
 
@@ -104,17 +99,17 @@ export function VerifyEmailForm({
     setInfoMessage(null);
 
     if (resendCooldown > 0) {
-      setFormError(`Please wait ${resendCooldown} seconds before requesting another code.`);
+      setFormError(m.code_wait({ seconds: resendCooldown }));
       return;
     }
 
     if (!turnstileToken) {
-      setFormError("Please complete the security check to resend the code.");
+      setFormError(m.security_check_required());
       return;
     }
 
     if (!normalizedEmail) {
-      setFormError("A valid email address is required to resend the code.");
+      setFormError(m.verify_email_missing());
       return;
     }
 
@@ -137,140 +132,126 @@ export function VerifyEmailForm({
 
       setHasSentCode(true);
       setResendCooldown(EMAIL_RESEND_COOLDOWN_SECONDS);
-      setInfoMessage("A new verification code has been sent to your email.");
+      setInfoMessage(m.code_sent());
     } catch {
       resetCaptcha();
-      setFormError("Failed to resend verification code. Please try again.");
+      setFormError(m.error_resend_code());
     } finally {
       setIsResending(false);
     }
   };
 
   return (
-    <Card className={cn(className)} {...props}>
-      <CardHeader>
-        <CardTitle>Verify your email</CardTitle>
-        <CardDescription>
-          {hasSentCode
-            ? "Enter the 6-digit verification code sent to "
-            : "Request a 6-digit verification code below. We will send it to "}
-          <strong className="text-foreground">{normalizedEmail || "your email"}</strong>
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            form.handleSubmit();
+    <FlowPage
+      title={m.verify_title()}
+      description={
+        <RichMessage
+          parts={(hasSentCode ? m.verify_sent_description : m.verify_request_description).parts({
+            address: normalizedEmail || m.verify_your_email(),
+          })}
+          tags={{
+            email: (children) => (
+              <strong className="font-medium break-all text-foreground">{children}</strong>
+            ),
           }}
-        >
-          <FieldGroup>
-            {formError ? (
-              <Alert variant="destructive">
-                <CircleAlertIcon />
-                <AlertTitle>{formError}</AlertTitle>
-              </Alert>
-            ) : infoMessage ? (
-              <Alert variant="info">
-                <AlertTitle>{infoMessage}</AlertTitle>
-              </Alert>
-            ) : null}
+        />
+      }
+    >
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          form.handleSubmit();
+        }}
+      >
+        <FieldGroup>
+          {formError ? (
+            <Alert variant="destructive">
+              <CircleAlertIcon />
+              <AlertTitle>{formError}</AlertTitle>
+            </Alert>
+          ) : infoMessage ? (
+            <Alert variant="info">
+              <AlertTitle>{infoMessage}</AlertTitle>
+            </Alert>
+          ) : null}
 
-            <form.Field name="otp">
-              {(field) => (
-                <Field data-invalid={field.state.meta.errors.length > 0 ? true : undefined}>
-                  <FieldLabel htmlFor="otp">Verification code</FieldLabel>
-                  <div className="flex justify-center py-1">
-                    <InputOTP
-                      id="otp"
-                      name={field.name}
-                      maxLength={6}
-                      pattern={REGEXP_ONLY_DIGITS}
-                      autoComplete="one-time-code"
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onChange={(value) => {
-                        setFormError(null);
-                        setInfoMessage(null);
-                        field.handleChange(value);
-                      }}
-                      aria-invalid={field.state.meta.errors.length > 0}
-                    >
-                      <InputOTPGroup>
-                        <InputOTPSlot index={0} />
-                        <InputOTPSlot index={1} />
-                        <InputOTPSlot index={2} />
-                        <InputOTPSlot index={3} />
-                        <InputOTPSlot index={4} />
-                        <InputOTPSlot index={5} />
-                      </InputOTPGroup>
-                    </InputOTP>
-                  </div>
-                  <FieldDescription className="text-center">
-                    Code is valid for 5 minutes.
-                  </FieldDescription>
-                  <FieldError className="text-center" errors={field.state.meta.errors} />
-                </Field>
-              )}
-            </form.Field>
+          <form.Field name="otp">
+            {(field) => (
+              <Field data-invalid={field.state.meta.errors.length > 0 ? true : undefined}>
+                <FieldLabel htmlFor="otp">{m.code_label()}</FieldLabel>
+                <div className="flex justify-center py-1">
+                  <CodeInput
+                    id="otp"
+                    name={field.name}
+                    value={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={(value) => {
+                      setFormError(null);
+                      setInfoMessage(null);
+                      field.handleChange(value);
+                    }}
+                    aria-invalid={field.state.meta.errors.length > 0}
+                  />
+                </div>
+                <FieldDescription className="text-center">{m.code_validity()}</FieldDescription>
+                <FieldError className="text-center" errors={field.state.meta.errors} />
+              </Field>
+            )}
+          </form.Field>
 
-            <form.Subscribe selector={(state) => state.isSubmitting}>
-              {(isSubmitting) => (
-                <Field>
-                  <Button type="submit" loading={isSubmitting} disabled={isSubmitting}>
-                    Verify email
-                  </Button>
-                </Field>
-              )}
-            </form.Subscribe>
+          <form.Subscribe selector={(state) => state.isSubmitting}>
+            {(isSubmitting) => (
+              <Field>
+                <Button type="submit" loading={isSubmitting} disabled={isSubmitting}>
+                  {m.verify_submit()}
+                </Button>
+              </Field>
+            )}
+          </form.Subscribe>
 
-            <div className="pt-2 border-t border-border">
-              <FieldDescription className="mb-2 text-center">
-                {hasSentCode
-                  ? "Didn't receive the code or it expired? Complete the check below to request a new code."
-                  : "Complete the check below to receive a code."}
-              </FieldDescription>
-              <Turnstile
-                ref={turnstileRef}
-                action="resend-otp"
-                onSuccess={(token) => setTurnstileToken(token)}
-                onExpire={() => setTurnstileToken(null)}
-                onError={() => {
-                  setTurnstileToken(null);
-                  setFormError("Security verification encountered an error. Please try again.");
-                }}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                loading={isResending}
-                disabled={!turnstileToken || isResending || resendCooldown > 0}
-                onClick={handleResendOtp}
-                className="w-full mt-2"
-              >
-                {resendCooldown > 0
-                  ? `Resend code (${resendCooldown}s)`
-                  : hasSentCode
-                    ? "Resend code"
-                    : "Send code"}
-              </Button>
-            </div>
+          <div className="flex flex-col gap-3 border-t pt-5">
+            {hasSentCode && (
+              <FieldDescription className="text-center">{m.verify_not_received()}</FieldDescription>
+            )}
+            <Turnstile
+              ref={turnstileRef}
+              action="resend-otp"
+              onSuccess={(token) => setTurnstileToken(token)}
+              onExpire={() => setTurnstileToken(null)}
+              onError={() => {
+                setTurnstileToken(null);
+                setFormError(m.security_check_failed());
+              }}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              loading={isResending}
+              disabled={!turnstileToken || isResending || resendCooldown > 0}
+              onClick={handleResendOtp}
+              className="w-full"
+            >
+              {resendCooldown > 0
+                ? m.code_resend_wait({ seconds: resendCooldown })
+                : hasSentCode
+                  ? m.code_resend()
+                  : m.verify_send_code()}
+            </Button>
+          </div>
 
-            <FieldDescription className="text-center">
-              Back to{" "}
-              <Link
-                to="/login"
-                search={true}
-                className="underline underline-offset-4 hover:text-primary"
-              >
-                Log in
-              </Link>
-            </FieldDescription>
-          </FieldGroup>
-        </form>
-      </CardContent>
-    </Card>
+          <FieldDescription className="text-center">
+            <Link
+              to="/login"
+              search={true}
+              className="underline underline-offset-4 hover:text-primary"
+            >
+              {m.back_to_sign_in()}
+            </Link>
+          </FieldDescription>
+        </FieldGroup>
+      </form>
+    </FlowPage>
   );
 }

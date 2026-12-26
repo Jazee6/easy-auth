@@ -1,7 +1,9 @@
 import * as React from "react";
 
 import { useInstanceConfig } from "@/lib/instance-config";
+import { htmlLang } from "@/lib/interface-language";
 import { cn } from "@/lib/utils";
+import { getLocale } from "@/paraglide/runtime";
 
 const TURNSTILE_SCRIPT_ID = "cloudflare-turnstile-script";
 
@@ -12,6 +14,7 @@ interface TurnstileApi {
       sitekey: string;
       action?: string;
       theme?: "light" | "dark" | "auto";
+      language?: string;
       size?: "normal" | "compact" | "flexible";
       callback?: (token: string) => void;
       "expired-callback"?: () => void;
@@ -125,6 +128,7 @@ export const Turnstile = React.forwardRef<TurnstileRef, TurnstileProps>(function
         widgetIdRef.current = window.turnstile.render(containerRef.current, {
           sitekey: siteKey,
           action,
+          language: htmlLang[getLocale()].toLowerCase(),
           size: "flexible",
           callback: (token) => callbacksRef.current.onSuccess(token),
           // Turnstile refreshes and retries by itself. Resetting here as well would

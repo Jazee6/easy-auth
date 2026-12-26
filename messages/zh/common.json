@@ -1,0 +1,16 @@
+{
+  "language_switch": "切换到{language}",
+  "theme_label": "切换颜色主题",
+  "theme_light": "浅色",
+  "theme_dark": "深色",
+  "theme_system": "跟随系统",
+  "legal_terms": "服务条款",
+  "legal_privacy": "隐私政策",
+  "legal_agreement": "创建账户即表示你同意{#terms}服务条款{/terms}并知悉{#privacy}隐私政策{/privacy}。",
+  "not_found_title": "页面不存在",
+  "not_found_description": "你访问的页面不存在或已移动。",
+  "route_error_title": "出错了",
+  "route_error_description": "页面加载失败，请重试。",
+  "action_retry": "重试",
+  "action_home": "返回首页"
+}

@@ -1,20 +1,21 @@
 import * as v from "valibot";
 import { sanitizeReturnDestination } from "./passkey-policy";
+import { m } from "@/paraglide/messages";
 
 export const EMAIL_RESEND_COOLDOWN_SECONDS = 60;
 
 export const emailSchema = v.pipe(
-  v.string("Email is required"),
+  v.string(() => m.invalid_email_required()),
   v.trim(),
-  v.nonEmpty("Email is required"),
-  v.email("Invalid email address"),
+  v.nonEmpty(() => m.invalid_email_required()),
+  v.email(() => m.invalid_email()),
 );
 
 export const passwordSchema = v.pipe(
-  v.string("Password is required"),
-  v.nonEmpty("Password is required"),
-  v.minLength(8, "Password must be at least 8 characters"),
-  v.maxLength(128, "Password must be at most 128 characters"),
+  v.string(() => m.invalid_password_required()),
+  v.nonEmpty(() => m.invalid_password_required()),
+  v.minLength(8, () => m.invalid_password_short()),
+  v.maxLength(128, () => m.invalid_password_long()),
 );
 
 export const credentialsSchema = v.object({
@@ -26,9 +27,9 @@ export const loginSchema = credentialsSchema;
 export const signupSchema = credentialsSchema;
 
 export const otpSchema = v.pipe(
-  v.string("Verification code is required"),
+  v.string(() => m.invalid_code_required()),
   v.trim(),
-  v.regex(/^\d{6}$/, "Verification code must be 6 digits"),
+  v.regex(/^\d{6}$/, () => m.invalid_code()),
 );
 
 export const verifyEmailFormSchema = v.object({
@@ -47,7 +48,7 @@ export const passwordResetCompletionSchema = v.pipe(
     v.partialCheck(
       [["password"], ["confirmPassword"]],
       (input) => input.password === input.confirmPassword,
-      "Passwords do not match",
+      () => m.invalid_password_mismatch(),
     ),
     ["confirmPassword"],
   ),
@@ -229,10 +230,7 @@ export function deriveSignInMethodState(
       isLinked: Boolean(providerAccount),
       accountId: providerAccount?.id ?? null,
       canUnlink: Boolean(providerAccount && hasAnotherMethod),
-      unlinkReason:
-        providerAccount && !hasAnotherMethod
-          ? "Add another sign-in method before unlinking your final sign-in method."
-          : null,
+      unlinkReason: providerAccount && !hasAnotherMethod ? m.last_method() : null,
     };
   };
 
@@ -283,7 +281,7 @@ export function translateSignInMethodsError(
   error: string,
 ): string {
   const errorCode = error.toLowerCase();
-  if (!provider) return "Unable to update sign-in methods. Please try again.";
+  if (!provider) return m.error_methods();
 
   const providerName = getExternalIdentityProviderName(provider);
   if (
@@ -291,7 +289,7 @@ export function translateSignInMethodsError(
     errorCode === "social_account_already_linked" ||
     errorCode === "identity_owned_by_another_user"
   ) {
-    return `This ${providerName} identity is already linked to another account.`;
+    return m.error_identity_taken({ provider: providerName });
   }
 
   if (
@@ -299,22 +297,22 @@ export function translateSignInMethodsError(
     errorCode === `${provider}_already_linked` ||
     errorCode === "linking_failed"
   ) {
-    return `A ${providerName} identity is already linked, or the link could not be completed.`;
+    return m.error_identity_link({ provider: providerName });
   }
 
   if (errorCode === `${provider}_email_missing` || errorCode === "email_not_found") {
-    return `${providerName} did not provide an email. Verify your primary email in ${providerName} and try again.`;
+    return m.error_provider_email_missing({ provider: providerName });
   }
 
   if (errorCode === `${provider}_email_not_verified` || errorCode === "email_not_verified") {
-    return `Verify your primary email in ${providerName} before linking.`;
+    return m.error_identity_unverified({ provider: providerName });
   }
 
   if (errorCode === "failed_to_unlink_last_account") {
-    return "Add another sign-in method before unlinking your final sign-in method.";
+    return m.last_method();
   }
 
-  return "Unable to update sign-in methods. Please try again.";
+  return m.error_methods();
 }
 
 export function translateExternalIdentityOauthError(
@@ -322,31 +320,31 @@ export function translateExternalIdentityOauthError(
   error?: string,
 ): string | null {
   if (!error) return null;
-  if (!provider) return "Unable to sign in. Please try again.";
+  if (!provider) return m.error_provider_unknown();
 
   const providerName = getExternalIdentityProviderName(provider);
   const errorCode = error.toLowerCase();
   if (errorCode === "access_denied" || errorCode === "no_code") {
-    return `${providerName} sign-in was canceled. Please try again.`;
+    return m.error_provider_canceled({ provider: providerName });
   }
 
   if (errorCode === "email_not_found" || errorCode === `${provider}_email_missing`) {
-    return `${providerName} did not provide an email. Verify your primary email in ${providerName} and try again.`;
+    return m.error_provider_email_missing({ provider: providerName });
   }
 
   if (errorCode === "email_not_verified" || errorCode === `${provider}_email_not_verified`) {
-    return `Verify your primary email in ${providerName} before signing in.`;
+    return m.error_provider_email_unverified({ provider: providerName });
   }
 
   if (errorCode === "signup_disabled") {
-    return "Registration is closed. Log in with a sign-in method that is already linked to your account.";
+    return m.error_provider_signup_disabled();
   }
 
   if (errorCode === "account_not_linked") {
-    return `An account already exists with this email. Log in with an existing sign-in method, then link ${providerName} from Sign-in methods.`;
+    return m.error_provider_not_linked({ provider: providerName });
   }
 
-  return `Unable to sign in with ${providerName}. Please try again.`;
+  return m.error_provider_failed({ provider: providerName });
 }
 
 // Must stay above the longest name deriveInitialName can produce (a 64-character local part).
@@ -354,31 +352,30 @@ export const PROFILE_NAME_MAX_LENGTH = 100;
 export const PROFILE_IMAGE_MAX_LENGTH = 2048;
 
 export const profileNameSchema = v.pipe(
-  v.string("Name is required"),
+  v.string(() => m.invalid_name_required()),
   v.trim(),
-  v.nonEmpty("Name is required"),
-  v.maxLength(
-    PROFILE_NAME_MAX_LENGTH,
-    `Name must be at most ${PROFILE_NAME_MAX_LENGTH} characters`,
-  ),
+  v.nonEmpty(() => m.invalid_name_required()),
+  v.maxLength(PROFILE_NAME_MAX_LENGTH, () => m.invalid_name_long({ max: PROFILE_NAME_MAX_LENGTH })),
 );
 
 const profileImageSchema = v.pipe(
   v.string(),
   v.trim(),
-  v.maxLength(
-    PROFILE_IMAGE_MAX_LENGTH,
-    `Avatar URL must be at most ${PROFILE_IMAGE_MAX_LENGTH} characters`,
+  v.maxLength(PROFILE_IMAGE_MAX_LENGTH, () =>
+    m.invalid_avatar_long({ max: PROFILE_IMAGE_MAX_LENGTH }),
   ),
-  v.check((val) => {
-    if (!val) return true;
-    try {
-      const url = new URL(val);
-      return url.protocol === "https:";
-    } catch {
-      return false;
-    }
-  }, "Avatar must be a valid HTTPS URL"),
+  v.check(
+    (val) => {
+      if (!val) return true;
+      try {
+        const url = new URL(val);
+        return url.protocol === "https:";
+      } catch {
+        return false;
+      }
+    },
+    () => m.invalid_avatar_url(),
+  ),
 );
 
 export const profileSchema = v.object({
@@ -410,15 +407,15 @@ export function getProfileWriteError(
   if (path === "/sign-up/email" || "name" in input) {
     // The hook validates but cannot rewrite the body, so untrimmed input is
     // rejected rather than stored with padding that bypasses the length limit.
-    if (isUntrimmed(input.name)) return "Name must not start or end with whitespace";
+    if (isUntrimmed(input.name)) return m.invalid_name_whitespace();
     const result = v.safeParse(profileNameSchema, input.name);
     if (!result.success) return result.issues[0].message;
   }
 
   if ("image" in input && input.image !== undefined) {
-    if (path === "/sign-up/email") return "Avatar cannot be set during sign-up";
+    if (path === "/sign-up/email") return m.invalid_avatar_signup();
     if (input.image !== null) {
-      if (isUntrimmed(input.image)) return "Avatar URL must not start or end with whitespace";
+      if (isUntrimmed(input.image)) return m.invalid_avatar_whitespace();
       const result = v.safeParse(profileImageSchema, input.image);
       if (!result.success) return result.issues[0].message;
     }
@@ -579,7 +576,7 @@ export function translateAuthError(
   const errCode = getAuthErrorCode(error);
 
   if (errCode === "EMAIL_NOT_VERIFIED") {
-    return "Please verify your email address to continue.";
+    return m.error_email_not_verified();
   }
 
   if (
@@ -590,55 +587,55 @@ export function translateAuthError(
     errCode === "SERVICE_UNAVAILABLE" ||
     errCode === "MISSING_SECRET_KEY"
   ) {
-    return "Security verification failed. Please try again.";
+    return m.error_security_check();
   }
 
   if (errCode === "INVALID_OTP") {
-    return "Invalid verification code. Please check and try again.";
+    return m.error_code_invalid();
   }
 
   if (errCode === "OTP_EXPIRED") {
-    return "Verification code has expired. Please request a new code.";
+    return m.error_code_expired();
   }
 
   if (errCode === "TOO_MANY_ATTEMPTS") {
-    return "Too many invalid attempts. Please request a new code.";
+    return m.error_code_attempts();
   }
 
   if (errCode === "TOO_MANY_REQUESTS" || errCode === "RATE_LIMITED") {
-    return "Too many requests. Please wait a moment before trying again.";
+    return m.error_rate_limited();
   }
 
   if (mode === "login") {
-    return "Invalid email or password";
+    return m.error_credentials();
   }
 
   if (mode === "signup") {
-    if (errCode === "EMAIL_PASSWORD_SIGN_UP_DISABLED") return "Registration is closed.";
-    return "Unable to create account with provided details";
+    if (errCode === "EMAIL_PASSWORD_SIGN_UP_DISABLED") return m.error_registration_closed();
+    return m.error_signup();
   }
 
   if (mode === "verify-email") {
-    return "Failed to verify email. Please try again or request a new code.";
+    return m.error_verify_email();
   }
 
   if (mode === "resend-otp") {
-    return "Failed to resend verification code. Please try again.";
+    return m.error_resend_code();
   }
 
   if (mode === "request-password-reset") {
-    return "Unable to send a reset code. Please try again.";
+    return m.error_send_reset_code();
   }
 
   if (mode === "reset-password") {
-    return "Unable to reset password. Please check your details and try again.";
+    return m.error_reset_password();
   }
 
-  return "An unexpected error occurred. Please try again.";
+  return m.error_unexpected();
 }
 
 export function translateProfileError(_error: unknown): string {
-  return "Failed to update profile. Please try again.";
+  return m.error_profile();
 }
 
 export interface RouteRedirectParams {
@@ -687,7 +684,7 @@ export function getPostVerificationRedirect(): string {
 }
 
 export function getPasswordResetRequestSuccessMessage(): string {
-  return "If an account exists for this email, a password reset code has been sent. Check your inbox before continuing.";
+  return m.reset_code_sent();
 }
 
 export function getPostPasswordResetRedirect(): string {

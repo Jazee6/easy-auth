@@ -1,0 +1,16 @@
+{
+  "language_switch": "Switch to {language}",
+  "theme_label": "Change color theme",
+  "theme_light": "Light",
+  "theme_dark": "Dark",
+  "theme_system": "System",
+  "legal_terms": "Terms of Service",
+  "legal_privacy": "Privacy Policy",
+  "legal_agreement": "By creating an account, you agree to the {#terms}Terms of Service{/terms} and acknowledge the {#privacy}Privacy Policy{/privacy}.",
+  "not_found_title": "Page not found",
+  "not_found_description": "The page you requested does not exist or has moved.",
+  "route_error_title": "Something went wrong",
+  "route_error_description": "This page could not be loaded. Please try again.",
+  "action_retry": "Try again",
+  "action_home": "Back to home"
+}

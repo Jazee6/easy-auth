@@ -1,18 +1,19 @@
 import * as v from "valibot";
+import { m } from "@/paraglide/messages";
 
 export const PASSKEY_SESSION_FRESH_AGE_MS = 5 * 60 * 1000;
 
 export const passkeyNameSchema = v.pipe(
   v.string(),
   v.trim(),
-  v.maxLength(64, "Passkey name must be at most 64 characters"),
+  v.maxLength(64, () => m.invalid_passkey_name_long({ max: 64 })),
 );
 
 export const renamePasskeySchema = v.pipe(
-  v.string("Name is required"),
+  v.string(() => m.invalid_name_required()),
   v.trim(),
-  v.nonEmpty("Name is required"),
-  v.maxLength(64, "Passkey name must be at most 64 characters"),
+  v.nonEmpty(() => m.invalid_name_required()),
+  v.maxLength(64, () => m.invalid_passkey_name_long({ max: 64 })),
 );
 
 export interface PasskeyRpConfig {
@@ -69,7 +70,7 @@ export function isPasskeyCancellation(error: unknown): boolean {
 }
 
 export function translatePasskeyError(error: unknown): string {
-  if (!error) return "Passkey operation failed. Please try again.";
+  if (!error) return m.error_passkey();
 
   const code =
     typeof error === "object" && error !== null && "code" in error
@@ -84,7 +85,7 @@ export function translatePasskeyError(error: unknown): string {
         : "";
 
   if (code === "SESSION_NOT_FRESH" || code === "SESSION_REQUIRED" || message.includes("fresh")) {
-    return "Recent sign-in required. Please sign in again to continue.";
+    return m.error_not_fresh();
   }
 
   if (
@@ -92,30 +93,30 @@ export function translatePasskeyError(error: unknown): string {
     code === "FAILED_TO_UNLINK_LAST_ACCOUNT" ||
     message.includes("final sign-in method")
   ) {
-    return "You cannot remove your final sign-in method.";
+    return m.last_method();
   }
 
   if (code === "USER_VERIFICATION_REQUIRED") {
-    return "Device verification (PIN or biometrics) is required.";
+    return m.error_passkey_user_verification();
   }
 
   if (code === "ACCOUNT_BANNED") {
-    return "This account has been banned.";
+    return m.error_banned();
   }
 
   if (code === "EMAIL_NOT_VERIFIED") {
-    return "Please verify your email address to continue.";
+    return m.error_email_not_verified();
   }
 
   if (code === "PREVIOUSLY_REGISTERED" || code === "ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED") {
-    return "This passkey has already been registered.";
+    return m.error_passkey_registered();
   }
 
   if (code === "PASSKEY_NOT_FOUND") {
-    return "Passkey not found.";
+    return m.error_passkey_not_found();
   }
 
-  return message || "Passkey operation failed. Please try again.";
+  return m.error_passkey();
 }
 
 export type SafeReturnDestination =

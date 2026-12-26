@@ -4,13 +4,14 @@ import { fetchAuthoritativeSession } from "@/lib/auth-server";
 import { getRouteRedirect, normalizeEmail } from "@/lib/auth-policy";
 import { VerifyEmailForm } from "@/components/verify-email-form";
 import { privatePageHead } from "@/lib/page-metadata";
+import { m } from "@/paraglide/messages";
 
 const searchSchema = v.object({
   email: v.optional(v.pipe(v.string(), v.trim(), v.email())),
 });
 
 export const Route = createFileRoute("/verify-email")({
-  head: () => privatePageHead("Verify email"),
+  head: () => privatePageHead(m.verify_page_title()),
   validateSearch: (search: Record<string, unknown>): { email?: string; codeSent?: true } => {
     const result = v.safeParse(searchSchema, search);
     return {
@@ -40,11 +41,5 @@ export const Route = createFileRoute("/verify-email")({
 function VerifyEmailPage() {
   const { email, codeSent = false } = Route.useSearch();
 
-  return (
-    <div className="flex min-h-svh w-full items-center justify-center p-6 md:p-10">
-      <div className="w-full max-w-sm">
-        <VerifyEmailForm initialEmail={email} codeSent={codeSent} />
-      </div>
-    </div>
-  );
+  return <VerifyEmailForm initialEmail={email} codeSent={codeSent} />;
 }
