@@ -1,3 +1,9 @@
+import { m } from "@/paraglide/messages";
+import { getLocale } from "@/paraglide/runtime";
+
+import { htmlLang } from "./interface-language";
+import { getClientPreset, getClientPresetLabel } from "./oauth-policy";
+
 export type OAuthClientAuditAction =
   | "create"
   | "update"
@@ -52,26 +58,23 @@ function parseSummary(summary: string): Record<string, unknown> {
   }
 }
 
-function titleCase(value: string): string {
-  return value.slice(0, 1).toUpperCase() + value.slice(1).toLowerCase();
-}
+const changedFieldLabels: Record<string, () => string> = {
+  name: m.client_field_name,
+  redirectUris: m.client_field_redirect,
+  postLogoutRedirectUris: m.client_field_logout,
+  signOutNotificationUrl: m.client_field_notification,
+};
 
 function formatChangedFields(summary: string): string {
   const parsed = parseSummary(summary);
   const changed = Array.isArray(parsed.changed)
     ? parsed.changed.filter((value): value is string => typeof value === "string")
     : [];
-  const labels = changed.flatMap((field) => {
-    if (field === "name") return ["application name"];
-    if (field === "redirectUris") return ["redirect URIs"];
-    if (field === "postLogoutRedirectUris") return ["post-logout redirect URIs"];
-    if (field === "signOutNotificationUrl") return ["sign-out notification URL"];
-    return [];
+  const labels = changed.flatMap((field) => changedFieldLabels[field]?.() ?? []);
+  if (labels.length === 0) return m.client_activity_updated_plain();
+  return m.client_activity_changed({
+    fields: new Intl.ListFormat(htmlLang[getLocale()], { type: "conjunction" }).format(labels),
   });
-
-  if (labels.length === 0) return "Updated the client configuration.";
-  if (labels.length === 1) return `Changed ${labels[0]}.`;
-  return `Changed ${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}.`;
 }
 
 function formatRegistration(summary: string): string {
@@ -79,14 +82,17 @@ function formatRegistration(summary: string): string {
   const applicationType = parsed.applicationType;
   const authentication = parsed.authentication;
   if (typeof applicationType !== "string" || typeof authentication !== "string") {
-    return "Registered a new OAuth client.";
+    return m.client_activity_registered_plain();
   }
-  return `Registered as ${titleCase(applicationType)} · ${titleCase(authentication)}.`;
+  const preset = getClientPreset(applicationType, authentication === "public");
+  return m.client_activity_registered_as({ type: getClientPresetLabel(preset) });
 }
 
 function formatAccessListChange(summary: string): string {
   const { accountId } = parseSummary(summary);
-  return typeof accountId === "string" ? `Account ID: ${accountId}` : "The access list changed.";
+  return typeof accountId === "string"
+    ? m.client_activity_access_account({ id: accountId })
+    : m.client_activity_access_plain();
 }
 
 export function formatOAuthClientActivityEvent(
@@ -95,68 +101,66 @@ export function formatOAuthClientActivityEvent(
   switch (record.action) {
     case "create":
       return {
-        title: "Client registered",
+        title: m.client_activity_registered(),
         summary: formatRegistration(record.summary),
         icon: "registered",
       };
     case "update":
       return {
-        title: "Configuration updated",
+        title: m.client_activity_updated(),
         summary: formatChangedFields(record.summary),
         icon: "updated",
       };
     case "disable":
       return {
-        title: "Client disabled",
-        summary:
-          "New authorization, token exchange, refresh, client authentication, and existing access token use are blocked immediately. Application authorizations remain.",
+        title: m.client_activity_disabled(),
+        summary: m.client_activity_disabled_summary(),
         icon: "disabled",
       };
     case "enable":
       return {
-        title: "Client enabled",
-        summary:
-          "New authorization, token exchange, refresh, and client authentication are available again. Existing unexpired tokens can be used again.",
+        title: m.client_activity_enabled(),
+        summary: m.client_activity_enabled_summary(),
         icon: "enabled",
       };
     case "rotate-secret":
       return {
-        title: "Client secret rotated",
-        summary: "The previous secret stopped working immediately.",
+        title: m.client_activity_rotated(),
+        summary: m.client_activity_rotated_summary(),
         icon: "rotated",
       };
     case "set-access-mode": {
       const isRestricted = parseSummary(record.summary).accessMode === "restricted";
       return {
-        title: isRestricted ? "Access restricted" : "Access opened",
+        title: isRestricted ? m.client_activity_restricted() : m.client_activity_opened(),
         summary: isRestricted
-          ? "Only accounts on the access list can use this application. Tokens of other accounts were removed."
-          : "Every account can use this application.",
+          ? m.client_activity_restricted_summary()
+          : m.client_activity_opened_summary(),
         icon: "access-mode",
       };
     }
     case "add-access":
       return {
-        title: "Account added to access list",
+        title: m.client_activity_access_added(),
         summary: formatAccessListChange(record.summary),
         icon: "access-added",
       };
     case "remove-access":
       return {
-        title: "Account removed from access list",
+        title: m.client_activity_access_removed(),
         summary: formatAccessListChange(record.summary),
         icon: "access-removed",
       };
     case "delete":
       return {
-        title: "Client deleted",
-        summary: "Client and dependent authorization state were removed.",
+        title: m.client_activity_deleted(),
+        summary: m.client_activity_deleted_summary(),
         icon: "deleted",
       };
     default:
       return {
-        title: "Client activity",
-        summary: "A management activity was recorded for this client.",
+        title: m.client_activity_unknown(),
+        summary: m.client_activity_unknown_summary(),
         icon: "updated",
       };
   }
@@ -178,20 +182,20 @@ function toTimestamp(value: Date | number | string): number {
 
 export function formatRelativeTime(value: Date | number | string, now = Date.now()): string {
   const difference = toTimestamp(value) - now;
-  if (!Number.isFinite(difference) || Math.abs(difference) < 1_000) return "just now";
+  if (!Number.isFinite(difference) || Math.abs(difference) < 1_000) return m.time_just_now();
 
   const [unit, milliseconds] = relativeTimeUnits.find(
     ([, size]) => Math.abs(difference) >= size,
   ) ?? ["second", 1_000];
   const amount = Math.round(difference / milliseconds);
-  return new Intl.RelativeTimeFormat("en-US", { numeric: "always" }).format(
+  return new Intl.RelativeTimeFormat(htmlLang[getLocale()], { numeric: "always" }).format(
     amount,
     unit as Intl.RelativeTimeFormatUnit,
   );
 }
 
 export function formatAbsoluteTime(value: Date | number | string): string {
-  return new Intl.DateTimeFormat("en-US", {
+  return new Intl.DateTimeFormat(htmlLang[getLocale()], {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(toTimestamp(value)));

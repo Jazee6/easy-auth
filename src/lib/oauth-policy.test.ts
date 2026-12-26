@@ -122,7 +122,7 @@ describe("OAuth management policy", () => {
   test("explains why a sign-out notification URL is refused", () => {
     expect(validateSignOutNotificationUrl("https://app.example/logout?tenant=1")).toBeNull();
     for (const [url, reason] of [
-      ["app.example/logout", "must be an absolute URL"],
+      ["app.example/logout", "Enter a full URL"],
       ["http://app.example/logout", "must use HTTPS"],
       ["https://user:secret@app.example/logout", "cannot contain credentials"],
       ["https://app.example/logout#", "cannot contain a fragment"],
@@ -193,14 +193,14 @@ describe("OAuth management policy", () => {
       "Post-logout redirect URIs: Web clients require HTTPS redirect URIs on non-loopback hosts.",
     );
     expect(translateOAuthManagementError(new Error(webError ?? ""))).toBe(
-      "Web clients require HTTPS post-logout redirect URIs on non-loopback hosts.",
+      "Post-logout redirect URIs of a web application must use HTTPS and cannot point to this device.",
     );
     expect(
       translateOAuthManagementError(
         new Error(validateOAuthPostLogoutRedirectUris(["com.example:foo"], "native") ?? ""),
       ),
     ).toBe(
-      "Use a claimed HTTPS URI, exact loopback URI, or authority-free reverse-domain URI for Native post-logout redirects.",
+      "Post-logout redirect URIs of a native application must be claimed HTTPS, exact loopback, or reverse-domain scheme addresses.",
     );
   });
 
@@ -280,7 +280,7 @@ describe("OAuth management policy", () => {
     ]) {
       const error = new Error(validateOAuthRedirectUris([uri], "native") ?? "");
       expect(translateOAuthManagementError(error)).toBe(
-        "Use a claimed HTTPS URI, exact loopback URI, or authority-free reverse-domain URI for Native clients.",
+        "Redirect URIs of a native application must be claimed HTTPS, exact loopback, or reverse-domain scheme addresses.",
       );
     }
   });
@@ -359,18 +359,18 @@ describe("OAuth management policy", () => {
       translateOAuthManagementError({
         message: "web clients require https redirect URIs on non-loopback hosts",
       }),
-    ).toBe("Web clients require HTTPS redirect URIs on non-loopback hosts.");
+    ).toBe("Redirect URIs of a web application must use HTTPS and cannot point to this device.");
     expect(translateOAuthManagementError(new Error("raw framework details"))).toBe(
-      "Unable to save the OAuth client. Check the application type and exact redirect URIs.",
+      "Unable to save the client. Check the redirect URIs and try again.",
     );
     expect(getOAuthManagementActionError("status", new Error("raw database details"))).toBe(
       "Unable to change the client status. Try again.",
     );
     expect(getOAuthManagementActionError("rotate", new Error("raw framework details"))).toBe(
-      "Unable to rotate the client secret. Try again.",
+      "Unable to rotate the client secret. The current one still works.",
     );
     expect(getOAuthManagementActionError("delete", new Error("raw provider details"))).toBe(
-      "Unable to delete the OAuth client. Try again.",
+      "Unable to delete the client. Try again.",
     );
   });
 

@@ -10,6 +10,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { m } from "@/paraglide/messages";
 
 export function AdminAccessForbidden() {
   return (
@@ -18,14 +19,12 @@ export function AdminAccessForbidden() {
         <EmptyMedia variant="icon">
           <ShieldX />
         </EmptyMedia>
-        <EmptyTitle>Administrator access required</EmptyTitle>
-        <EmptyDescription>
-          This area is limited to Administrators of the Identity Domain.
-        </EmptyDescription>
+        <EmptyTitle>{m.admin_required_title()}</EmptyTitle>
+        <EmptyDescription>{m.admin_required_description()}</EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
         <Link to="/profile" className={buttonVariants({ variant: "outline" })}>
-          Back to account
+          {m.admin_required_back()}
         </Link>
       </EmptyContent>
     </Empty>

@@ -1,14 +1,14 @@
+import { Link } from "@tanstack/react-router";
+
 import { DataTable, type DataTableColumnDef } from "@/components/data-table";
-import {
-  AuthenticationBadge,
-  ClientTypeBadge,
-  OAuthClientDialog,
-} from "@/components/oauth-client-dialog";
 import { OAuthClientActions } from "@/components/oauth-client-actions";
+import { OAuthClientDialog } from "@/components/oauth-client-dialog";
+import { Page } from "@/components/page";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import type { ApplicationAccessMode } from "@/lib/oauth-access";
-import { CircleCheck, CircleOff, Globe, UserCheck } from "lucide-react";
+import { getClientPreset, getClientPresetLabel } from "@/lib/oauth-policy";
+import { m } from "@/paraglide/messages";
 
 export interface OAuthClientListItem {
   clientId: string;
@@ -24,83 +24,92 @@ export interface OAuthClientListItem {
   updatedAt: Date | null;
 }
 
-export function OAuthClients({ clients }: { clients: OAuthClientListItem[] }) {
-  const columns: DataTableColumnDef<OAuthClientListItem>[] = [
-    {
-      accessorKey: "name",
-      header: "Name",
-      cell: ({ row }) => (
-        <span className="font-medium">{row.original.name || "Unnamed application"}</span>
-      ),
-    },
-    {
-      id: "type",
-      header: "Type",
-      cell: ({ row }) => <ClientTypeBadge applicationType={row.original.applicationType} />,
-    },
-    {
-      id: "authentication",
-      header: "Authentication",
-      cell: ({ row }) => <AuthenticationBadge authMethod={row.original.tokenEndpointAuthMethod} />,
-    },
-    {
-      id: "status",
-      header: "Status",
-      cell: ({ row }) => <StatusBadge disabled={Boolean(row.original.disabled)} />,
-    },
-    {
-      id: "access",
-      header: "Access",
-      cell: ({ row }) => <AccessBadge accessMode={row.original.accessMode} />,
-    },
-    {
-      accessorKey: "clientId",
-      header: "Client ID",
-      cell: ({ row }) => (
-        <span className="font-mono text-xs break-all">{row.original.clientId}</span>
-      ),
-    },
-    {
-      id: "actions",
-      header: "Actions",
-      cell: ({ row }) => <OAuthClientActions client={row.original} />,
-    },
-  ];
-
+function ClientIdentity({ client }: { client: OAuthClientListItem }) {
   return (
-    <div className="w-full max-w-7xl flex flex-col gap-6">
+    <div className="min-w-0">
+      <div className="flex flex-wrap items-center gap-2 font-medium">
+        {client.name || m.client_unnamed()}
+        {client.disabled && <Badge variant="outline">{m.client_disabled()}</Badge>}
+      </div>
+      <div className="font-mono text-xs break-all text-muted-foreground">{client.clientId}</div>
+    </div>
+  );
+}
+
+function getTypeLabel(client: OAuthClientListItem): string {
+  return getClientPresetLabel(
+    getClientPreset(client.applicationType, client.tokenEndpointAuthMethod === "none"),
+  );
+}
+
+function AccessLink({ client }: { client: OAuthClientListItem }) {
+  return (
+    <Link
+      to="/admin/clients/$clientId/access"
+      params={{ clientId: client.clientId }}
+      search={{ page: 1 }}
+      className="whitespace-nowrap underline-offset-4 hover:underline focus-visible:underline"
+    >
+      {client.accessMode === "restricted" ? m.client_access_restricted() : m.client_access_all()}
+    </Link>
+  );
+}
+
+const columns: DataTableColumnDef<OAuthClientListItem>[] = [
+  {
+    accessorKey: "name",
+    header: () => m.column_application(),
+    cell: ({ row }) => <ClientIdentity client={row.original} />,
+  },
+  {
+    id: "type",
+    header: () => m.column_type(),
+    cell: ({ row }) => <span className="whitespace-nowrap">{getTypeLabel(row.original)}</span>,
+  },
+  {
+    id: "access",
+    header: () => m.column_access(),
+    cell: ({ row }) => <AccessLink client={row.original} />,
+  },
+  {
+    id: "actions",
+    header: "",
+    cell: ({ row }) => (
+      <div className="flex justify-end">
+        <OAuthClientActions client={row.original} />
+      </div>
+    ),
+  },
+];
+
+export function OAuthClients({ clients }: { clients: OAuthClientListItem[] }) {
+  return (
+    <Page>
       <PageHeader
-        title="Clients"
-        description="Only clients created by your administrator account are shown."
+        title={m.nav_clients()}
+        description={m.clients_description()}
         actions={<OAuthClientDialog />}
       />
       <DataTable
         data={clients}
         getRowId={(client) => client.clientId}
         columns={columns}
-        emptyMessage="No OAuth clients registered."
-        emptyDescription="Register a client to let a trusted application request authorization."
+        renderListItem={(client) => (
+          <div className="flex items-start gap-3 px-4 py-3 text-sm">
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <ClientIdentity client={client} />
+              <div className="flex flex-wrap gap-x-2 text-muted-foreground">
+                {getTypeLabel(client)}
+                <span aria-hidden="true">·</span>
+                <AccessLink client={client} />
+              </div>
+            </div>
+            <OAuthClientActions client={client} />
+          </div>
+        )}
+        emptyMessage={m.clients_empty()}
+        emptyDescription={m.clients_empty_description()}
       />
-    </div>
-  );
-}
-
-function AccessBadge({ accessMode }: { accessMode: ApplicationAccessMode }) {
-  const Icon = accessMode === "restricted" ? UserCheck : Globe;
-  return (
-    <Badge variant="outline">
-      <Icon aria-hidden="true" />
-      {accessMode === "restricted" ? "Listed accounts" : "All accounts"}
-    </Badge>
-  );
-}
-
-function StatusBadge({ disabled }: { disabled: boolean }) {
-  const Icon = disabled ? CircleOff : CircleCheck;
-  return (
-    <Badge variant="outline">
-      <Icon aria-hidden="true" />
-      {disabled ? "Disabled" : "Enabled"}
-    </Badge>
+    </Page>
   );
 }

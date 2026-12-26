@@ -1,5 +1,7 @@
 import * as v from "valibot";
 
+import { m } from "@/paraglide/messages";
+
 import { getErrorMatchText } from "./error-text";
 import { normalizePageNumber } from "./pagination";
 import { escapeLikePattern } from "./sql";
@@ -32,14 +34,14 @@ export function isBanEffective(
 export const banReasonSchema = v.pipe(
   v.string(),
   v.trim(),
-  v.nonEmpty("Ban reason is required"),
-  v.maxLength(500, "Ban reason must be 500 characters or fewer"),
+  v.nonEmpty(() => m.ban_reason_required()),
+  v.maxLength(500, () => m.ban_reason_too_long()),
 );
 
 export const banAccountInputSchema = v.object({
   accountId: v.pipe(v.string(), v.trim(), v.nonEmpty("Account ID is required")),
   reason: banReasonSchema,
-  duration: v.picklist(BAN_DURATIONS, "Select a supported Ban duration"),
+  duration: v.picklist(BAN_DURATIONS, () => m.ban_duration_invalid()),
 });
 
 export type BanAccountInput = v.InferOutput<typeof banAccountInputSchema>;
@@ -64,19 +66,28 @@ export function getBanDurationFromSeconds(value: unknown): BanDuration | null {
   );
 }
 
+const banDurationLabels: Record<BanDuration, () => string> = {
+  "one-hour": m.ban_duration_hour,
+  "24-hours": m.ban_duration_day,
+  "seven-days": m.ban_duration_week,
+  "30-days": m.ban_duration_month,
+  permanent: m.ban_duration_permanent,
+};
+
 export function formatBanDuration(duration: BanDuration): string {
-  switch (duration) {
-    case "one-hour":
-      return "1 hour";
-    case "24-hours":
-      return "24 hours";
-    case "seven-days":
-      return "7 days";
-    case "30-days":
-      return "30 days";
-    case "permanent":
-      return "Permanent";
-  }
+  return banDurationLabels[duration]();
+}
+
+const banReasonLabels: Record<string, () => string> = {
+  "Suspicious activity": m.ban_reason_suspicious,
+  "Compromised account": m.ban_reason_compromised,
+  "Policy violation": m.ban_reason_policy,
+  Abuse: m.ban_reason_abuse,
+} satisfies Record<(typeof BAN_REASON_PRESETS)[number], () => string>;
+
+/** Preset reasons are stored in English and translated here; a custom reason stays as written. */
+export function formatBanReason(reason: string): string {
+  return banReasonLabels[reason]?.() ?? reason;
 }
 
 export interface BanSecurityActivityDetails {
@@ -102,12 +113,16 @@ export const SECURITY_ACTIVITY_ACTIONS = [
 
 export type SecurityActivityAction = (typeof SECURITY_ACTIVITY_ACTIONS)[number];
 
-export const SECURITY_ACTIVITY_ACTION_LABELS: Record<SecurityActivityAction, string> = {
-  ban: "Ban",
-  unban: "Unban",
-  "revoke-session": "Revoke Session",
-  "revoke-all-sessions": "Revoke all Sessions",
+const securityActivityActionLabels: Record<SecurityActivityAction, () => string> = {
+  ban: m.security_action_ban,
+  unban: m.security_action_unban,
+  "revoke-session": m.security_action_session,
+  "revoke-all-sessions": m.security_action_sessions,
 };
+
+export function formatSecurityActivityAction(action: SecurityActivityAction): string {
+  return securityActivityActionLabels[action]();
+}
 
 export interface SecurityActivityItem {
   activityId: string;
@@ -321,30 +336,30 @@ export async function listAccountSecurityActivity(
 export function translateUnbanAccountError(error: unknown): string {
   const text = getErrorMatchText(error);
   if (text.includes("security_cleanup_incomplete")) {
-    return "Credential cleanup is incomplete. Retry the Ban action before Unbanning this Account.";
+    return m.unban_failed_cleanup();
   }
   if (text.includes("security_action_invalid_state")) {
-    return "This Account is already unrestricted.";
+    return m.unban_failed_state();
   }
   if (text.includes("administrator_target_prohibited")) {
-    return "Administrator security is operations-only.";
+    return m.account_admin_note();
   }
-  return "Unable to Unban this Account. Refresh its security state and try again.";
+  return m.unban_failed();
 }
 
 export function translateBanAccountError(error: unknown): string {
   const text = getErrorMatchText(error);
   if (text.includes("security_action_invalid_state")) {
-    return "This Account is already banned and its credentials are contained.";
+    return m.ban_failed_state();
   }
   if (text.includes("security_cleanup_failed")) {
-    return "The Account was restricted, but credential cleanup is incomplete. Retry the Ban action.";
+    return m.ban_failed_cleanup();
   }
   if (text.includes("administrator_target_prohibited")) {
-    return "Administrator security is operations-only.";
+    return m.account_admin_note();
   }
   if (text.includes("security_action_invalid_input")) {
-    return "Check the Ban reason and duration, then try again.";
+    return m.ban_failed_input();
   }
-  return "Unable to Ban this Account. Refresh its security state and try again.";
+  return m.ban_failed();
 }

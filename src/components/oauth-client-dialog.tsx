@@ -2,20 +2,11 @@ import { useState, type ReactNode } from "react";
 import { useForm, useStore } from "@tanstack/react-form";
 import { useRouter } from "@tanstack/react-router";
 import * as v from "valibot";
-import {
-  CircleAlertIcon,
-  Globe2,
-  LockKeyhole,
-  Plus,
-  Smartphone,
-  UnlockKeyhole,
-  X,
-} from "lucide-react";
+import { CircleAlertIcon, Plus, X } from "lucide-react";
 
 import { CopyButton } from "@/components/copy-button";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   ResponsiveDialog,
   ResponsiveDialogClose,
@@ -46,43 +37,46 @@ import {
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   clientNameSchema,
+  getClientPreset,
+  getClientPresetLabel,
   postLogoutRedirectUriListSchema,
   redirectUriListSchema,
   signOutNotificationUrlSchema,
   translateOAuthManagementError,
+  type ClientPreset,
   type ClientRegistrationInput,
 } from "@/lib/oauth-policy";
 import { createOAuthClient, updateOAuthClient } from "@/lib/oauth-server";
+import { m } from "@/paraglide/messages";
 import { toast } from "@/components/ui/toast";
 
-export const clientPresets = [
+const clientPresets = [
   {
     value: "web-confidential",
     applicationType: "web",
     authentication: "confidential",
-    title: "Web app",
-    description: "Server-side. Keeps a client secret.",
+    description: m.client_preset_web_description,
   },
   {
     value: "web-public",
     applicationType: "web",
     authentication: "public",
-    title: "Single-page app",
-    description: "Browser only. PKCE, no secret.",
+    description: m.client_preset_spa_description,
   },
   {
     value: "native-public",
     applicationType: "native",
     authentication: "public",
-    title: "Native app",
-    description: "Mobile or desktop. PKCE, no secret.",
+    description: m.client_preset_native_description,
   },
 ] as const;
 
-export type PresetValue = (typeof clientPresets)[number]["value"];
 type ApplicationType = (typeof clientPresets)[number]["applicationType"];
 
-const presetValues = clientPresets.map((preset) => preset.value) as [PresetValue, ...PresetValue[]];
+const presetValues = clientPresets.map((preset) => preset.value) as [
+  ClientPreset,
+  ...ClientPreset[],
+];
 
 const oauthClientDialogSchema = v.pipe(
   v.object({
@@ -96,15 +90,15 @@ const oauthClientDialogSchema = v.pipe(
   }),
   v.check(
     (input) => !(input.applicationType === "native" && input.authentication === "confidential"),
-    "Native applications must be public clients.",
+    () => m.client_error_public(),
   ),
 );
 
 type OAuthClientDialogValue = v.InferOutput<typeof oauthClientDialogSchema>;
 
-const redirectUriHints: Record<ApplicationType, string> = {
-  web: "Exact HTTPS URIs on non-loopback hosts, e.g. https://app.example/callback.",
-  native: "Claimed HTTPS URIs, exact loopback URIs, or authority-free reverse-domain schemes.",
+const redirectUriHints: Record<ApplicationType, () => string> = {
+  web: m.client_redirect_hint_web,
+  native: m.client_redirect_hint_native,
 };
 
 export interface OAuthClientDialogClient {
@@ -130,14 +124,11 @@ interface OAuthClientDialogProps {
   onOpenChange?: (open: boolean) => void;
 }
 
-function getPresetForClient(client?: OAuthClientDialogClient): PresetValue {
-  if (client?.applicationType === "native") return "native-public";
-  if (client?.tokenEndpointAuthMethod === "none") return "web-public";
-  return "web-confidential";
-}
-
 function getDefaultValues(client?: OAuthClientDialogClient): OAuthClientDialogValue {
-  const preset = getPresetForClient(client);
+  const preset = getClientPreset(
+    client?.applicationType,
+    client?.tokenEndpointAuthMethod === "none",
+  );
   const selectedPreset = clientPresets.find((item) => item.value === preset) ?? clientPresets[0];
   return {
     name: client?.name ?? "",
@@ -204,13 +195,11 @@ export function OAuthClientDialog({
           toast.add(
             update.updated
               ? {
-                  title: "OAuth client updated",
-                  description: `${value.name.trim()} has been updated successfully.`,
+                  title: m.client_updated(),
                   type: "success",
                 }
               : {
-                  title: "No changes to save",
-                  description: `${value.name.trim()} is already up to date.`,
+                  title: m.client_unchanged(),
                   type: "info",
                 },
           );
@@ -222,8 +211,7 @@ export function OAuthClientDialog({
         const created = await createOAuthClient({ data: toRegistrationInput(value) });
         setResult(created);
         toast.add({
-          title: "OAuth client registered",
-          description: `${created.name} is ready to request account authorization.`,
+          title: m.client_registered(),
           type: "success",
         });
         await router.invalidate();
@@ -258,7 +246,6 @@ export function OAuthClientDialog({
     legend: string;
     description: ReactNode;
     idPrefix: string;
-    itemLabel: string;
     placeholder: string;
     /** Redirect URIs always keep one input; post-logout URIs may be empty. */
     keepOne: boolean;
@@ -299,7 +286,7 @@ export function OAuthClientDialog({
                                   setError(null);
                                   void field.removeValue(index);
                                 }}
-                                aria-label={`Remove ${list.itemLabel} ${index + 1}`}
+                                aria-label={m.client_uri_remove({ index: index + 1 })}
                               >
                                 <X />
                               </InputGroupButton>
@@ -323,7 +310,7 @@ export function OAuthClientDialog({
                   field.pushValue("");
                 }}
               >
-                <Plus /> Add URI
+                <Plus /> {m.client_uri_add()}
               </Button>
             </div>
           </FieldSet>
@@ -339,7 +326,7 @@ export function OAuthClientDialog({
       onOpenChangeComplete={handleOpenChangeComplete}
     >
       {!isEdit && (
-        <ResponsiveDialogTrigger render={<Button />}>Register client</ResponsiveDialogTrigger>
+        <ResponsiveDialogTrigger render={<Button />}>{m.client_register()}</ResponsiveDialogTrigger>
       )}
       <ResponsiveDialogContent className="sm:max-w-lg" showCloseButton={!isSubmitting}>
         {result ? (
@@ -355,12 +342,10 @@ export function OAuthClientDialog({
           >
             <ResponsiveDialogHeader>
               <ResponsiveDialogTitle>
-                {isEdit ? "Edit OAuth client" : "Register OAuth client"}
+                {isEdit ? m.client_edit_title() : m.client_register()}
               </ResponsiveDialogTitle>
               <ResponsiveDialogDescription>
-                {isEdit
-                  ? "Update the application name and redirect URIs. Type and authentication capability cannot be changed."
-                  : "Authorization Code with S256 PKCE is required for every client."}
+                {isEdit ? m.client_edit_description() : m.client_register_description()}
               </ResponsiveDialogDescription>
             </ResponsiveDialogHeader>
             <FieldGroup className="mt-4">
@@ -371,21 +356,17 @@ export function OAuthClientDialog({
                 </Alert>
               )}
               {isEdit ? (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field>
-                    <FieldLabel>Application type</FieldLabel>
-                    <ClientTypeBadge applicationType={client?.applicationType} />
-                  </Field>
-                  <Field>
-                    <FieldLabel>Authentication</FieldLabel>
-                    <AuthenticationBadge authMethod={client?.tokenEndpointAuthMethod} />
-                  </Field>
-                </div>
+                <Field>
+                  <FieldTitle>{m.client_type()}</FieldTitle>
+                  <p className="text-sm text-muted-foreground">
+                    {getClientPresetLabel(form.state.values.preset)}
+                  </p>
+                </Field>
               ) : (
                 <form.Field name="preset">
                   {(field) => (
                     <FieldSet>
-                      <FieldLegend variant="label">Client preset</FieldLegend>
+                      <FieldLegend variant="label">{m.client_type()}</FieldLegend>
                       <RadioGroup
                         name={field.name}
                         value={field.state.value}
@@ -406,8 +387,8 @@ export function OAuthClientDialog({
                           <FieldLabel key={preset.value} htmlFor={`preset-${preset.value}`}>
                             <Field orientation="horizontal">
                               <FieldContent>
-                                <FieldTitle>{preset.title}</FieldTitle>
-                                <FieldDescription>{preset.description}</FieldDescription>
+                                <FieldTitle>{getClientPresetLabel(preset.value)}</FieldTitle>
+                                <FieldDescription>{preset.description()}</FieldDescription>
                               </FieldContent>
                               <RadioGroupItem value={preset.value} id={`preset-${preset.value}`} />
                             </Field>
@@ -423,7 +404,7 @@ export function OAuthClientDialog({
                 {(field) => (
                   <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
                     <FieldLabel htmlFor={isEdit ? "edit-client-name" : "client-name"}>
-                      Application name
+                      {m.client_name()}
                     </FieldLabel>
                     <InputGroup>
                       <InputGroupInput
@@ -444,24 +425,21 @@ export function OAuthClientDialog({
               </form.Field>
               {renderUriList({
                 name: "redirectUris",
-                legend: "Redirect URIs",
+                legend: m.client_redirect_uris(),
                 description: (
                   <form.Subscribe selector={(state) => state.values.applicationType}>
-                    {(applicationType) => redirectUriHints[applicationType as ApplicationType]}
+                    {(applicationType) => redirectUriHints[applicationType as ApplicationType]()}
                   </form.Subscribe>
                 ),
                 idPrefix: "redirect-uri",
-                itemLabel: "redirect URI",
                 placeholder: "https://app.example/callback",
                 keepOne: true,
               })}
               {renderUriList({
                 name: "postLogoutRedirectUris",
-                legend: "Post-logout redirect URIs",
-                description:
-                  "Optional. Where the application may return people after signing out. Same rules as redirect URIs.",
+                legend: m.client_logout_uris(),
+                description: m.client_logout_hint(),
                 idPrefix: "post-logout-redirect-uri",
-                itemLabel: "post-logout redirect URI",
                 placeholder: "https://app.example/",
                 keepOne: false,
               })}
@@ -474,7 +452,7 @@ export function OAuthClientDialog({
                         const isInvalid = field.state.meta.errors.length > 0;
                         return (
                           <Field data-invalid={isInvalid || undefined}>
-                            <FieldLabel htmlFor={id}>Sign-out notification URL</FieldLabel>
+                            <FieldLabel htmlFor={id}>{m.client_notification_url()}</FieldLabel>
                             <InputGroup>
                               <InputGroupInput
                                 id={id}
@@ -490,10 +468,7 @@ export function OAuthClientDialog({
                                 placeholder="https://app.example/backchannel-logout"
                               />
                             </InputGroup>
-                            <FieldDescription>
-                              Optional. Easy Auth calls it when an account signs out or loses
-                              access, so the application can end its own session.
-                            </FieldDescription>
+                            <FieldDescription>{m.client_notification_hint()}</FieldDescription>
                             <FieldError errors={field.state.meta.errors} />
                           </Field>
                         );
@@ -507,10 +482,10 @@ export function OAuthClientDialog({
               <ResponsiveDialogClose
                 render={<Button type="button" variant="outline" disabled={isSubmitting} />}
               >
-                Cancel
+                {m.action_cancel()}
               </ResponsiveDialogClose>
               <Button type="submit" loading={isSubmitting} disabled={isSubmitting}>
-                {isEdit ? "Save changes" : "Register client"}
+                {isEdit ? m.client_save() : m.client_register()}
               </Button>
             </ResponsiveDialogFooter>
           </form>
@@ -525,28 +500,30 @@ function RegistrationResult({ result }: { result: CreatedClient }) {
     <>
       <ResponsiveDialogHeader>
         <ResponsiveDialogTitle>
-          {result.clientSecret ? "Save this client secret now" : "Client registered"}
+          {result.clientSecret ? m.client_secret_title() : m.client_registered()}
         </ResponsiveDialogTitle>
         <ResponsiveDialogDescription>
           {result.clientSecret
-            ? "It is shown once and cannot be recovered. Losing it requires immediate rotation."
-            : `${result.name} is ready to request account authorization.`}
+            ? m.client_secret_description()
+            : m.client_registered_description({ name: result.name })}
         </ResponsiveDialogDescription>
       </ResponsiveDialogHeader>
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-1.5">
-          <p className="text-sm text-muted-foreground">Client ID</p>
-          <CopyValueRow value={result.clientId} label="client ID" />
+          <p className="text-sm text-muted-foreground">{m.client_id()}</p>
+          <CopyValueRow value={result.clientId} label={m.client_id()} />
         </div>
         {result.clientSecret && (
           <div className="flex flex-col gap-1.5">
-            <p className="text-sm text-muted-foreground">Client secret</p>
-            <CopyValueRow value={result.clientSecret} label="client secret" />
+            <p className="text-sm text-muted-foreground">{m.client_secret()}</p>
+            <CopyValueRow value={result.clientSecret} label={m.client_secret()} />
           </div>
         )}
       </div>
       <ResponsiveDialogFooter>
-        <ResponsiveDialogClose render={<Button type="button" />}>Done</ResponsiveDialogClose>
+        <ResponsiveDialogClose render={<Button type="button" />}>
+          {m.action_done()}
+        </ResponsiveDialogClose>
       </ResponsiveDialogFooter>
     </>
   );
@@ -558,31 +535,5 @@ export function CopyValueRow({ value, label }: { value: string; label: string })
       <span className="min-w-0 flex-1 break-all">{value}</span>
       <CopyButton value={value} label={label} />
     </div>
-  );
-}
-
-export function ClientTypeBadge({
-  applicationType,
-}: {
-  applicationType: string | null | undefined;
-}) {
-  const isNative = applicationType === "native";
-  const Icon = isNative ? Smartphone : Globe2;
-  return (
-    <Badge variant="outline" className="w-fit!">
-      <Icon aria-hidden="true" />
-      {isNative ? "Native" : "Web"}
-    </Badge>
-  );
-}
-
-export function AuthenticationBadge({ authMethod }: { authMethod: string | null | undefined }) {
-  const isPublic = authMethod === "none";
-  const Icon = isPublic ? UnlockKeyhole : LockKeyhole;
-  return (
-    <Badge variant="outline" className="w-fit!">
-      <Icon aria-hidden="true" />
-      {isPublic ? "Public" : "Confidential"}
-    </Badge>
   );
 }

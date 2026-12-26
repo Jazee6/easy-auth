@@ -67,16 +67,16 @@ describe("Account Ban policy", () => {
       "already banned",
     );
     expect(translateBanAccountError({ code: "SECURITY_CLEANUP_FAILED" })).toContain(
-      "cleanup is incomplete",
+      "not fully removed",
     );
     expect(translateBanAccountError(new Error("database token abc-secret"))).toBe(
-      "Unable to Ban this Account. Refresh its security state and try again.",
+      "Unable to ban this account. Refresh and try again.",
     );
     expect(translateUnbanAccountError({ code: "SECURITY_CLEANUP_INCOMPLETE" })).toContain(
-      "cleanup is incomplete",
+      "not fully removed",
     );
     expect(translateUnbanAccountError({ code: "SECURITY_ACTION_INVALID_STATE" })).toContain(
-      "already unrestricted",
+      "not banned",
     );
   });
 });

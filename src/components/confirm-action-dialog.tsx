@@ -16,7 +16,7 @@ import {
 import { m } from "@/paraglide/messages";
 
 /**
- * Confirms a destructive action. It stays open while the action runs and shows a
+ * Confirms an action with consequences. It stays open while the action runs and shows a
  * failure inside the dialog, so the outcome is never hidden behind it.
  */
 export function ConfirmActionDialog({
@@ -25,6 +25,7 @@ export function ConfirmActionDialog({
   description,
   children,
   confirmLabel,
+  confirmVariant = "destructive",
   onConfirm,
   getErrorMessage,
   renderErrorFooter,
@@ -34,6 +35,8 @@ export function ConfirmActionDialog({
   description: React.ReactNode;
   children?: React.ReactNode;
   confirmLabel: string;
+  /** Use "default" for an action that takes nothing away. */
+  confirmVariant?: "default" | "destructive";
   /** Resolves once the action succeeded; the dialog then closes. */
   onConfirm: () => Promise<void>;
   getErrorMessage: (cause: unknown) => string;
@@ -91,7 +94,7 @@ export function ConfirmActionDialog({
           <AlertDialogFooter>
             <AlertDialogCancel disabled={pending}>{m.action_cancel()}</AlertDialogCancel>
             <AlertDialogAction
-              variant="destructive"
+              variant={confirmVariant}
               loading={pending}
               disabled={pending}
               onClick={() => void confirm()}

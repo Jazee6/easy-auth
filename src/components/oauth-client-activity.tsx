@@ -48,8 +48,10 @@ import {
   type OAuthClientActivityIcon,
   type OAuthClientActivityRecord,
 } from "@/lib/oauth-activity";
+import { getOAuthManagementActionError } from "@/lib/oauth-policy";
 import { getOAuthClientActivity, rotateOAuthClientSecret } from "@/lib/oauth-server";
 import { cn } from "@/lib/utils";
+import { m } from "@/paraglide/messages";
 
 const activityIcons: Record<OAuthClientActivityIcon, typeof ClipboardPlus> = {
   registered: ClipboardPlus,
@@ -85,8 +87,8 @@ export function ActivityTimeline({ activity }: { activity: OAuthClientActivityRe
           <EmptyMedia variant="icon">
             <ClipboardPlus />
           </EmptyMedia>
-          <EmptyTitle>No management activity yet.</EmptyTitle>
-          <EmptyDescription>Changes to this client will appear here.</EmptyDescription>
+          <EmptyTitle>{m.client_activity_empty()}</EmptyTitle>
+          <EmptyDescription>{m.client_activity_empty_description()}</EmptyDescription>
         </EmptyHeader>
       </Empty>
     );
@@ -131,7 +133,7 @@ const timelineSkeletonRows = [
 
 export function ActivityTimelineSkeleton() {
   return (
-    <div role="status" aria-label="Loading management activity" className="flex flex-col gap-8">
+    <div role="status" aria-label={m.loading()} className="flex flex-col gap-8">
       {timelineSkeletonRows.map(([titleWidth, summaryWidth], index) => (
         <div key={index} className="relative pl-9">
           {index < timelineSkeletonRows.length - 1 && (
@@ -178,7 +180,7 @@ export function OAuthClientActivitySheet({
         if (!cancelled) setActivity(items);
       })
       .catch(() => {
-        if (!cancelled) setError("Unable to load management activity. Try again.");
+        if (!cancelled) setError(m.client_activity_failed());
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -200,9 +202,9 @@ export function OAuthClientActivitySheet({
     <Sheet open={open} onOpenChange={onOpenChange} onOpenChangeComplete={handleOpenChangeComplete}>
       <SheetContent className="gap-0 sm:max-w-md">
         <SheetHeader className="border-b">
-          <SheetTitle>Management activity</SheetTitle>
+          <SheetTitle>{m.activity_management()}</SheetTitle>
           <SheetDescription>
-            <span className="block truncate">{client.name ?? "Unnamed application"}</span>
+            <span className="block truncate">{client.name || m.client_unnamed()}</span>
             <span className="block break-all font-mono text-xs">{client.clientId}</span>
           </SheetDescription>
         </SheetHeader>
@@ -254,14 +256,12 @@ export function RotateOAuthClientSecretDialog({
       setSecret(result.clientSecret ?? null);
       await router.invalidate();
       toast.add({
-        title: "Client secret rotated",
-        description: "The previous secret stopped working immediately.",
+        title: m.client_rotated(),
         type: "success",
       });
-    } catch {
+    } catch (cause) {
       toast.add({
-        title: "Unable to rotate client secret",
-        description: "Try again. The existing secret remains unchanged.",
+        title: getOAuthManagementActionError("rotate", cause),
         type: "error",
       });
     } finally {
@@ -279,28 +279,26 @@ export function RotateOAuthClientSecretDialog({
         {secret ? (
           <>
             <ResponsiveDialogHeader>
-              <ResponsiveDialogTitle>Save the new client secret</ResponsiveDialogTitle>
+              <ResponsiveDialogTitle>{m.client_rotated_title()}</ResponsiveDialogTitle>
               <ResponsiveDialogDescription>
-                This secret is shown once. Closing this dialog clears it and it cannot be recovered.
+                {m.client_secret_description()}
               </ResponsiveDialogDescription>
             </ResponsiveDialogHeader>
             <div className="flex flex-col gap-3">
-              <p className="text-sm text-muted-foreground">New client secret</p>
-              <CopyValueRow value={secret} label="client secret" />
+              <CopyValueRow value={secret} label={m.client_secret()} />
             </div>
             <ResponsiveDialogFooter>
               <ResponsiveDialogClose render={<Button variant="outline" type="button" />}>
-                I have saved it
+                {m.client_secret_saved()}
               </ResponsiveDialogClose>
             </ResponsiveDialogFooter>
           </>
         ) : (
           <>
             <ResponsiveDialogHeader>
-              <ResponsiveDialogTitle>Rotate client secret?</ResponsiveDialogTitle>
+              <ResponsiveDialogTitle>{m.client_rotate_title()}</ResponsiveDialogTitle>
               <ResponsiveDialogDescription>
-                The previous secret will stop working immediately. The replacement is shown once, so
-                save it before closing.
+                {m.client_rotate_description()}
               </ResponsiveDialogDescription>
             </ResponsiveDialogHeader>
             <ResponsiveDialogFooter>
@@ -308,7 +306,7 @@ export function RotateOAuthClientSecretDialog({
                 disabled={isRotating}
                 render={<Button variant="outline" type="button" />}
               >
-                Cancel
+                {m.action_cancel()}
               </ResponsiveDialogClose>
               <Button
                 type="button"
@@ -316,7 +314,7 @@ export function RotateOAuthClientSecretDialog({
                 disabled={isRotating}
                 onClick={() => void rotate()}
               >
-                Rotate secret
+                {m.client_rotate()}
               </Button>
             </ResponsiveDialogFooter>
           </>

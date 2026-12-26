@@ -20,10 +20,28 @@ export function getScopeLabel(scope: string): string {
   return scopeLabels[scope]?.() ?? scope;
 }
 
+const clientPresetLabels = {
+  "web-confidential": m.client_preset_web,
+  "web-public": m.client_preset_spa,
+  "native-public": m.client_preset_native,
+} as const;
+
+export type ClientPreset = keyof typeof clientPresetLabels;
+
+/** The registration choice that a client's type and authentication capability came from. */
+export function getClientPreset(applicationType: unknown, isPublic: boolean): ClientPreset {
+  if (applicationType === "native") return "native-public";
+  return isPublic ? "web-public" : "web-confidential";
+}
+
+export function getClientPresetLabel(preset: ClientPreset): string {
+  return clientPresetLabels[preset]();
+}
+
 export const clientNameSchema = v.pipe(
-  v.string("Application name is required"),
+  v.string(() => m.client_name_required()),
   v.trim(),
-  v.nonEmpty("Application name is required"),
+  v.nonEmpty(() => m.client_name_required()),
 );
 
 const applicationTypeSchema = v.picklist(["web", "native"]);
@@ -39,27 +57,27 @@ function isAbsoluteUri(value: string): boolean {
 }
 
 export const redirectUriItemSchema = v.pipe(
-  v.string("Redirect URI is required"),
+  v.string(() => m.client_uri_required()),
   v.trim(),
-  v.nonEmpty("Redirect URI cannot be empty"),
-  v.check(isAbsoluteUri, "Redirect URI must be an absolute URI."),
+  v.nonEmpty(() => m.client_uri_required()),
+  v.check(isAbsoluteUri, () => m.client_uri_absolute()),
 );
 
 export const redirectUriListSchema = v.pipe(
   v.array(redirectUriItemSchema),
-  v.minLength(1, "At least one redirect URI is required"),
+  v.minLength(1, () => m.client_uri_one()),
 );
 
 /** Post-logout redirect URIs are optional and follow the same rules as redirect URIs. */
 export const postLogoutRedirectUriListSchema = v.array(redirectUriItemSchema);
 
 const signOutNotificationUrlErrors = {
-  absolute: "Sign-out notification URL must be an absolute URL.",
-  https: "Sign-out notification URL must use HTTPS.",
-  credentials: "Sign-out notification URL cannot contain credentials.",
-  fragment: "Sign-out notification URL cannot contain a fragment.",
-  host: "Sign-out notification URL must use a public host.",
-  native: "Native applications cannot receive sign-out notifications.",
+  absolute: m.client_error_notification_absolute,
+  https: m.client_error_notification_https,
+  credentials: m.client_error_notification_credentials,
+  fragment: m.client_error_notification_fragment,
+  host: m.client_error_notification_host,
+  native: m.client_error_notification_native,
 } as const;
 
 /** Mirrors the provider's own registration checks, which client updates do not go through. */
@@ -68,12 +86,12 @@ export function validateSignOutNotificationUrl(value: string): string | null {
   try {
     url = new URL(value);
   } catch {
-    return signOutNotificationUrlErrors.absolute;
+    return signOutNotificationUrlErrors.absolute();
   }
-  if (url.protocol !== "https:") return signOutNotificationUrlErrors.https;
-  if (url.username || url.password) return signOutNotificationUrlErrors.credentials;
-  if (value.includes("#")) return signOutNotificationUrlErrors.fragment;
-  if (!isPublicRoutableHost(url.hostname)) return signOutNotificationUrlErrors.host;
+  if (url.protocol !== "https:") return signOutNotificationUrlErrors.https();
+  if (url.username || url.password) return signOutNotificationUrlErrors.credentials();
+  if (value.includes("#")) return signOutNotificationUrlErrors.fragment();
+  if (!isPublicRoutableHost(url.hostname)) return signOutNotificationUrlErrors.host();
   return null;
 }
 
@@ -106,9 +124,12 @@ export const clientRegistrationSchema = v.pipe(
   }),
   v.check(
     (input) => !(input.applicationType === "native" && input.authentication === "confidential"),
-    "Native applications must be public clients",
+    () => m.client_error_public(),
   ),
-  v.check((input) => canReceiveSignOutNotifications(input), signOutNotificationUrlErrors.native),
+  v.check(
+    (input) => canReceiveSignOutNotifications(input),
+    () => m.client_error_notification_native(),
+  ),
 );
 
 export const clientUpdateSchema = v.pipe(
@@ -121,7 +142,10 @@ export const clientUpdateSchema = v.pipe(
     postLogoutRedirectUris: postLogoutRedirectUriListSchema,
     signOutNotificationUrl: signOutNotificationUrlSchema,
   }),
-  v.check((input) => canReceiveSignOutNotifications(input), signOutNotificationUrlErrors.native),
+  v.check(
+    (input) => canReceiveSignOutNotifications(input),
+    () => m.client_error_notification_native(),
+  ),
 );
 
 export type ClientRegistrationInput = v.InferOutput<typeof clientRegistrationSchema>;
@@ -260,17 +284,17 @@ export function validateOAuthPostLogoutRedirectUris(
 }
 
 const oauthManagementActionErrors = {
-  status: "Unable to change the client status. Try again.",
-  rotate: "Unable to rotate the client secret. Try again.",
-  delete: "Unable to delete the OAuth client. Try again.",
-  access: "Unable to change access. Try again.",
+  status: m.client_status_failed,
+  rotate: m.client_rotate_failed,
+  delete: m.client_delete_failed,
+  access: m.client_access_failed,
 } as const;
 
 export function getOAuthManagementActionError(
   action: keyof typeof oauthManagementActionErrors,
   _error: unknown,
 ): string {
-  return oauthManagementActionErrors[action];
+  return oauthManagementActionErrors[action]();
 }
 
 // Matches the Native messages of validateOAuthRedirectUris.
@@ -278,38 +302,36 @@ const nativeRedirectError = /native (?:clients|https redirects|http redirects|pr
 
 export function translateOAuthManagementError(error: unknown): string {
   const text = getErrorMatchText(error);
-  const notificationError = Object.values(signOutNotificationUrlErrors).find((message) =>
-    text.includes(message.toLowerCase()),
-  );
+  const notificationError = Object.values(signOutNotificationUrlErrors)
+    .map((message) => message())
+    .find((message) => text.includes(message.toLowerCase()));
   if (notificationError) return notificationError;
   if (text.includes(POST_LOGOUT_ERROR_PREFIX.toLowerCase()) || text.includes("post_logout")) {
     if (text.includes("web clients require https")) {
-      return "Web clients require HTTPS post-logout redirect URIs on non-loopback hosts.";
+      return m.client_error_logout_web();
     }
     if (nativeRedirectError.test(text)) {
-      return "Use a claimed HTTPS URI, exact loopback URI, or authority-free reverse-domain URI for Native post-logout redirects.";
+      return m.client_error_logout_native();
     }
-    return "Enter valid exact post-logout redirect URIs for the selected application type.";
+    return m.client_error_logout();
   }
   if (text.includes("web clients require https")) {
-    return "Web clients require HTTPS redirect URIs on non-loopback hosts.";
+    return m.client_error_redirect_web();
   }
   if (nativeRedirectError.test(text)) {
-    return "Use a claimed HTTPS URI, exact loopback URI, or authority-free reverse-domain URI for Native clients.";
+    return m.client_error_redirect_native();
   }
   if (text.includes("redirect") || text.includes("invalid_redirect_uri")) {
-    return "Enter one valid exact redirect URI per line for the selected application type.";
+    return m.client_error_redirect();
   }
-  if (text.includes("native applications must be public")) {
-    return "Native applications must be public clients.";
-  }
+  if (text.includes(m.client_error_public().toLowerCase())) return m.client_error_public();
   if (text.includes("application type cannot be changed")) {
-    return "Application type cannot be changed after registration. Register a new client instead.";
+    return m.client_error_type();
   }
   if (text.includes("authentication capability cannot be changed")) {
-    return "Authentication capability cannot be changed after registration. Register a new client instead.";
+    return m.client_error_type();
   }
-  return "Unable to save the OAuth client. Check the application type and exact redirect URIs.";
+  return m.client_error_unknown();
 }
 
 export function normalizeOAuthRedirectUris(redirectUris: string[]): string[] {

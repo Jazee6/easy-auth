@@ -1,183 +1,113 @@
 import { useRouter } from "@tanstack/react-router";
+import { MonitorSmartphoneIcon } from "lucide-react";
 
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
-import { LocalDateTime } from "@/components/local-date-time";
-import { DataTable, type DataTableColumnDef } from "@/components/data-table";
+import { PageSection } from "@/components/page";
+import { getSessionDeviceName, SessionItem } from "@/components/session-item";
 import { Button } from "@/components/ui/button";
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { ItemGroup } from "@/components/ui/item";
 import { toast } from "@/components/ui/toast";
 import { revokeAccountSession, revokeAllAccountSessions } from "@/lib/admin-server";
 import type { SafeAccountSession } from "@/lib/admin-sessions";
+import { m } from "@/paraglide/messages";
+
+interface AccountSessionsProps {
+  accountId: string;
+  accountName: string;
+  sessions: SafeAccountSession[];
+}
 
 function RevokeSessionAction({
   accountId,
   accountName,
   session,
-}: {
-  accountId: string;
-  accountName: string;
-  session: SafeAccountSession;
-}) {
+}: Omit<AccountSessionsProps, "sessions"> & { session: SafeAccountSession }) {
   const router = useRouter();
   return (
     <ConfirmActionDialog
       trigger={
         <Button variant="outline" size="sm">
-          Revoke
+          {m.account_session_revoke()}
         </Button>
       }
-      title="Revoke Session"
-      description={`End this ${accountName} Session immediately?`}
-      confirmLabel="Revoke Session"
-      getErrorMessage={() =>
-        "Unable to revoke the selected Session. Refresh the Account and try again."
-      }
+      title={m.account_session_revoke_title()}
+      description={m.account_session_revoke_description({
+        name: accountName,
+        device: getSessionDeviceName(session),
+      })}
+      confirmLabel={m.account_session_revoke()}
+      getErrorMessage={() => m.account_session_revoke_failed()}
       onConfirm={async () => {
         await revokeAccountSession({ data: { accountId, sessionId: session.sessionId } });
-        toast.add({
-          title: "Session revoked",
-          description: `${session.browser} on ${session.operatingSystem} can no longer authenticate.`,
-          type: "success",
-        });
+        toast.add({ title: m.account_session_revoked(), type: "success" });
         void router.invalidate();
       }}
-    >
-      <div className="flex flex-col gap-2 text-sm">
-        <p>
-          {session.browser} · {session.operatingSystem} · {session.deviceType}
-        </p>
-        <p className="text-muted-foreground">
-          IP address {session.ipAddress}. This action may sign the Account out immediately on that
-          device.
-        </p>
-      </div>
-    </ConfirmActionDialog>
+    />
   );
 }
 
 function RevokeAllSessionsAction({
   accountId,
   accountName,
-}: {
-  accountId: string;
-  accountName: string;
-}) {
+}: Omit<AccountSessionsProps, "sessions">) {
   const router = useRouter();
   return (
     <ConfirmActionDialog
       trigger={
-        <Button variant="destructive" size="sm">
-          Revoke all Sessions
+        <Button variant="outline" size="sm">
+          {m.account_sessions_revoke()}
         </Button>
       }
-      title="Revoke all Sessions"
-      description={`Sign ${accountName} out on every active device immediately?`}
-      confirmLabel="Revoke all Sessions"
-      getErrorMessage={() => "Unable to revoke all Sessions. Refresh the Account and try again."}
+      title={m.account_sessions_revoke_title()}
+      description={m.account_sessions_revoke_description({ name: accountName })}
+      confirmLabel={m.account_sessions_revoke()}
+      getErrorMessage={() => m.account_sessions_revoke_failed()}
       onConfirm={async () => {
         await revokeAllAccountSessions({ data: { accountId } });
-        toast.add({
-          title: "All Sessions revoked",
-          description: `${accountName} has been signed out on every active device.`,
-          type: "success",
-        });
+        toast.add({ title: m.account_sessions_revoked(), type: "success" });
         void router.invalidate();
       }}
-    >
-      <p className="text-sm text-muted-foreground">
-        This affects every active Session for this Standard Account and cannot be undone.
-      </p>
-    </ConfirmActionDialog>
+    />
   );
 }
 
-function sessionColumns(
-  accountId: string,
-  accountName: string,
-): DataTableColumnDef<SafeAccountSession>[] {
-  return [
-    {
-      id: "device",
-      header: "Device",
-      cell: ({ row }) => (
-        <div className="min-w-48">
-          <p className="font-medium">{row.original.browser}</p>
-          <p className="text-xs text-muted-foreground">
-            {row.original.operatingSystem} · {row.original.deviceType}
-          </p>
-        </div>
-      ),
-    },
-    {
-      accessorKey: "ipAddress",
-      header: "IP address",
-      cell: ({ row }) => <span className="font-mono text-xs">{row.original.ipAddress}</span>,
-    },
-    {
-      accessorKey: "createdAt",
-      header: "Created",
-      cell: ({ row }) => (
-        <span className="whitespace-nowrap">
-          <LocalDateTime value={row.original.createdAt} />
-        </span>
-      ),
-    },
-    {
-      accessorKey: "updatedAt",
-      header: "Updated",
-      cell: ({ row }) => (
-        <span className="whitespace-nowrap">
-          <LocalDateTime value={row.original.updatedAt} />
-        </span>
-      ),
-    },
-    {
-      accessorKey: "expiresAt",
-      header: "Expires",
-      cell: ({ row }) => (
-        <span className="whitespace-nowrap">
-          <LocalDateTime value={row.original.expiresAt} />
-        </span>
-      ),
-    },
-    {
-      id: "actions",
-      header: "",
-      cell: ({ row }) => (
-        <div className="flex justify-end">
-          <RevokeSessionAction
-            accountId={accountId}
-            accountName={accountName}
-            session={row.original}
-          />
-        </div>
-      ),
-    },
-  ];
-}
-
-export function AccountSessions({
-  accountId,
-  accountName,
-  sessions,
-}: {
-  accountId: string;
-  accountName: string;
-  sessions: SafeAccountSession[];
-}) {
+export function AccountSessions({ accountId, accountName, sessions }: AccountSessionsProps) {
   return (
-    <div className="flex flex-col gap-4">
-      {sessions.length > 0 && (
-        <div className="flex justify-end">
+    <PageSection
+      title={m.sessions_title()}
+      actions={
+        sessions.length > 0 && (
           <RevokeAllSessionsAction accountId={accountId} accountName={accountName} />
-        </div>
+        )
+      }
+    >
+      {sessions.length === 0 ? (
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <MonitorSmartphoneIcon />
+            </EmptyMedia>
+            <EmptyTitle>{m.account_sessions_empty()}</EmptyTitle>
+          </EmptyHeader>
+        </Empty>
+      ) : (
+        <ItemGroup className="gap-3">
+          {sessions.map((session) => (
+            <SessionItem
+              key={session.sessionId}
+              session={session}
+              action={
+                <RevokeSessionAction
+                  accountId={accountId}
+                  accountName={accountName}
+                  session={session}
+                />
+              }
+            />
+          ))}
+        </ItemGroup>
       )}
-      <DataTable
-        data={sessions}
-        getRowId={(session) => session.sessionId}
-        columns={sessionColumns(accountId, accountName)}
-        emptyMessage="No active Sessions"
-        emptyDescription="This Standard Account has no active authenticated devices."
-      />
-    </div>
+    </PageSection>
   );
 }

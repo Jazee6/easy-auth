@@ -1,39 +1,32 @@
-import { getRouteApi, Link, useRouterState } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, ChevronRight, Search, X } from "lucide-react";
+import { getRouteApi, Link } from "@tanstack/react-router";
+import { ArrowDown, ArrowUp, ChevronRight } from "lucide-react";
 
 import { LocalDateTime } from "@/components/local-date-time";
 import { BanBadge, EmailVerificationBadge, RoleBadge } from "@/components/account-badges";
 import { DataTable, type DataTableColumnDef } from "@/components/data-table";
 import { PageHeader } from "@/components/page-header";
 import { PageNavigation } from "@/components/page-navigation";
+import { ClearFiltersButton, FilterSelect, SearchForm } from "@/components/list-filters";
+import { Page } from "@/components/page";
+import { RichMessage } from "@/components/rich-message";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Spinner } from "@/components/ui/spinner";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import type {
-  AccountBanState,
   AccountListItem,
   AccountListResult,
   AccountListSearch,
-  AccountRoleFilter,
   AccountSortField,
 } from "@/lib/admin-accounts";
+import { formatBanReason } from "@/lib/admin-security";
 import { getInitials } from "@/lib/auth-policy";
 import { cn } from "@/lib/utils";
+import { m } from "@/paraglide/messages";
 
 const accountsRoute = getRouteApi("/_account/admin/accounts/");
 
 const sortColumnIds: Record<AccountSortField, string> = {
   name: "account",
-  email: "email",
+  email: "account",
   createdAt: "createdAt",
 };
 
@@ -45,7 +38,7 @@ function SortHeader({ field, label }: { field: AccountSortField; label: string }
   return (
     <Button
       variant="ghost"
-      size="sm"
+      size="xs"
       className="-ml-2"
       onClick={() =>
         navigate({
@@ -64,18 +57,41 @@ function SortHeader({ field, label }: { field: AccountSortField; label: string }
   );
 }
 
-function BanStatus({ account }: { account: AccountListItem }) {
-  if (account.banState === "none") return <BanBadge banState={account.banState} />;
+function AccountIdentity({ account }: { account: AccountListItem }) {
   return (
-    <div className="min-w-36 flex flex-col gap-1">
-      <BanBadge banState={account.banState} />
-      {account.banReason && (
-        <div className="text-xs text-muted-foreground">{account.banReason}</div>
-      )}
-      {account.banExpires && (
-        <div className="whitespace-nowrap text-xs text-muted-foreground">
-          <LocalDateTime value={account.banExpires} />
-        </div>
+    <div className="flex min-w-0 items-center gap-3">
+      <Avatar>
+        {account.image && <AvatarImage src={account.image} alt="" />}
+        <AvatarFallback>{getInitials(account.name)}</AvatarFallback>
+      </Avatar>
+      <div className="min-w-0">
+        <div className="truncate font-medium">{account.name}</div>
+        <div className="truncate text-muted-foreground">{account.email}</div>
+      </div>
+    </div>
+  );
+}
+
+/** Only states that need attention get a badge; an ordinary account shows none. */
+function AccountStatus({ account }: { account: AccountListItem }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {account.role === "administrator" && <RoleBadge role={account.role} />}
+      {!account.emailVerified && <EmailVerificationBadge emailVerified={false} />}
+      {account.banState !== "none" && <BanBadge banState={account.banState} />}
+      {account.banState === "active" && (
+        <span className="text-xs text-muted-foreground">
+          {account.banReason && formatBanReason(account.banReason)}
+          {account.banExpires && (
+            <>
+              {account.banReason && " · "}
+              <RichMessage
+                parts={m.ban_until.parts()}
+                tags={{ date: () => <LocalDateTime value={account.banExpires!} /> }}
+              />
+            </>
+          )}
+        </span>
       )}
     </div>
   );
@@ -85,52 +101,25 @@ function BanStatus({ account }: { account: AccountListItem }) {
 const columns: DataTableColumnDef<AccountListItem>[] = [
   {
     id: "account",
-    header: () => <SortHeader field="name" label="Account" />,
-    cell: ({ row }) => (
-      <div className="flex min-w-44 items-center gap-3">
-        <Avatar>
-          {row.original.image && <AvatarImage src={row.original.image} alt="" />}
-          <AvatarFallback>{getInitials(row.original.name)}</AvatarFallback>
-        </Avatar>
-        <div className="font-medium">{row.original.name}</div>
+    header: () => (
+      <div className="flex gap-3">
+        <SortHeader field="name" label={m.field_name()} />
+        <SortHeader field="email" label={m.field_email()} />
       </div>
     ),
+    cell: ({ row }) => <AccountIdentity account={row.original} />,
   },
   {
-    accessorKey: "email",
-    header: () => <SortHeader field="email" label="Login email" />,
-    cell: ({ row }) => <span className="whitespace-nowrap">{row.original.email}</span>,
-  },
-  {
-    accessorKey: "emailVerified",
-    header: "Email",
-    cell: ({ row }) => <EmailVerificationBadge emailVerified={row.original.emailVerified} />,
-  },
-  {
-    accessorKey: "role",
-    header: "Role",
-    cell: ({ row }) => <RoleBadge role={row.original.role} />,
-  },
-  {
-    accessorKey: "banState",
-    header: "Ban",
-    cell: ({ row }) => <BanStatus account={row.original} />,
+    id: "status",
+    header: () => m.column_status(),
+    cell: ({ row }) => <AccountStatus account={row.original} />,
   },
   {
     accessorKey: "createdAt",
-    header: () => <SortHeader field="createdAt" label="Created" />,
+    header: () => <SortHeader field="createdAt" label={m.column_created()} />,
     cell: ({ row }) => (
-      <span className="whitespace-nowrap">
+      <span className="whitespace-nowrap text-muted-foreground tabular-nums">
         <LocalDateTime value={row.original.createdAt} />
-      </span>
-    ),
-  },
-  {
-    accessorKey: "updatedAt",
-    header: "Updated",
-    cell: ({ row }) => (
-      <span className="whitespace-nowrap">
-        <LocalDateTime value={row.original.updatedAt} />
       </span>
     ),
   },
@@ -141,8 +130,11 @@ const columns: DataTableColumnDef<AccountListItem>[] = [
       <Link
         to="/admin/accounts/$accountId"
         params={{ accountId: row.original.accountId }}
-        aria-label={`View ${row.original.name}`}
-        className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+        aria-label={m.list_view({ name: row.original.name })}
+        className={cn(
+          buttonVariants({ variant: "ghost", size: "icon-sm" }),
+          "text-muted-foreground",
+        )}
       >
         <ChevronRight />
       </Link>
@@ -158,97 +150,41 @@ export function Accounts({
   search: AccountListSearch;
 }) {
   const navigate = accountsRoute.useNavigate();
-  const searching = useRouterState({ select: (state) => state.isLoading });
   const updateSearch = (change: Partial<AccountListSearch>) =>
     navigate({ search: { ...search, ...change, page: change.page ?? 1 } });
   const clearFilters = () =>
     navigate({ search: { q: "", sort: search.sort, direction: search.direction, page: 1 } });
 
   return (
-    <div className="w-full max-w-7xl flex flex-col gap-6">
+    <Page>
       <PageHeader
-        title="Accounts"
-        description={`${result.total} Accounts in this Identity Domain.`}
+        title={m.nav_accounts()}
+        description={m.accounts_total({ count: result.total })}
       />
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
-        <form
-          id="account-search-form"
-          className="min-w-0 flex-1"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const value = new FormData(event.currentTarget).get("q");
-            updateSearch({ q: typeof value === "string" ? value.trim() : "" });
-          }}
-        >
-          <Field className="min-w-0 flex-1">
-            <FieldLabel htmlFor="account-search">Search</FieldLabel>
-            <Input
-              key={search.q}
-              id="account-search"
-              name="q"
-              type="search"
-              defaultValue={search.q}
-              placeholder="Name or login email"
-            />
-          </Field>
-        </form>
-
-        <Field className="w-full lg:w-auto">
-          <FieldLabel id="account-role-label">Role</FieldLabel>
-          <Select
-            value={search.role ?? "all"}
-            onValueChange={(value) =>
-              updateSearch({ role: value === "all" ? undefined : (value as AccountRoleFilter) })
-            }
-          >
-            <SelectTrigger className="w-full lg:w-44" aria-labelledby="account-role-label">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All roles</SelectItem>
-              <SelectItem value="standard">Standard</SelectItem>
-              <SelectItem value="administrator">Administrator</SelectItem>
-            </SelectContent>
-          </Select>
-        </Field>
-
-        <Field className="w-full lg:w-auto">
-          <FieldLabel id="account-ban-label">Ban state</FieldLabel>
-          <Select
-            value={search.ban ?? "all"}
-            onValueChange={(value) =>
-              updateSearch({ ban: value === "all" ? undefined : (value as AccountBanState) })
-            }
-          >
-            <SelectTrigger className="w-full lg:w-44" aria-labelledby="account-ban-label">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All states</SelectItem>
-              <SelectItem value="active">Banned</SelectItem>
-              <SelectItem value="expired">Expired</SelectItem>
-              <SelectItem value="none">Unrestricted</SelectItem>
-            </SelectContent>
-          </Select>
-        </Field>
-
-        <Button
-          type="submit"
-          form="account-search-form"
-          disabled={searching}
-          className="w-full lg:w-auto"
-        >
-          {searching ? <Spinner /> : <Search />}
-          Search
-        </Button>
-
-        {(search.q || search.role || search.ban) && (
-          <Button variant="ghost" onClick={clearFilters} className="w-full lg:w-auto">
-            <X />
-            Clear
-          </Button>
-        )}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <SearchForm
+          label={m.accounts_search()}
+          value={search.q}
+          onSearch={(q) => updateSearch({ q })}
+        />
+        <div className="flex gap-2">
+          <FilterSelect
+            label={m.filter_role()}
+            allLabel={m.filter_role_all()}
+            options={{ standard: m.role_standard(), administrator: m.role_administrator() }}
+            value={search.role}
+            onChange={(role) => updateSearch({ role })}
+          />
+          <FilterSelect
+            label={m.filter_ban()}
+            allLabel={m.filter_ban_all()}
+            options={{ active: m.ban_active(), expired: m.ban_expired(), none: m.ban_none() }}
+            value={search.ban}
+            onChange={(ban) => updateSearch({ ban })}
+          />
+          {(search.q || search.role || search.ban) && <ClearFiltersButton onClick={clearFilters} />}
+        </div>
       </div>
 
       <DataTable
@@ -256,8 +192,23 @@ export function Accounts({
         getRowId={(account) => account.accountId}
         sorted={{ columnId: sortColumnIds[search.sort], direction: search.direction }}
         columns={columns}
-        emptyMessage="No Accounts found."
-        emptyDescription="No Accounts match the current search and filters."
+        renderListItem={(account) => (
+          <Link
+            to="/admin/accounts/$accountId"
+            params={{ accountId: account.accountId }}
+            className="flex items-center gap-3 px-4 py-3 text-sm outline-none focus-visible:bg-muted"
+          >
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <AccountIdentity account={account} />
+              <div className="pl-11 empty:hidden has-[>div:empty]:hidden">
+                <AccountStatus account={account} />
+              </div>
+            </div>
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </Link>
+        )}
+        emptyMessage={m.accounts_empty()}
+        emptyDescription={m.accounts_empty_description()}
       />
 
       <PageNavigation
@@ -265,6 +216,6 @@ export function Accounts({
         totalPages={result.totalPages}
         linkTo={(page) => ({ to: "/admin/accounts", search: { ...search, page } })}
       />
-    </div>
+    </Page>
   );
 }

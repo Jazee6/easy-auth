@@ -1,11 +1,9 @@
 import * as React from "react";
 import { useRouter } from "@tanstack/react-router";
-import { MonitorSmartphoneIcon } from "lucide-react";
 
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
-import { LocalDateTime } from "@/components/local-date-time";
 import { PageSection } from "@/components/page";
-import { RichMessage } from "@/components/rich-message";
+import { getSessionDeviceName, SessionItem } from "@/components/session-item";
 import {
   AlertDialogAction,
   AlertDialogCancel,
@@ -13,24 +11,13 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemGroup,
-  ItemMedia,
-  ItemTitle,
-} from "@/components/ui/item";
+import { ItemGroup } from "@/components/ui/item";
 import { toast } from "@/components/ui/toast";
 import { accountSecurityError, accountSecurityErrorCode } from "@/lib/account-security";
 import type { SelfServiceAccountSession } from "@/lib/admin-sessions";
 import { authClient, redirectAfterLogout } from "@/lib/auth-client";
 import { revokeAccountOwnedSession, revokeOtherAccountSessions } from "@/lib/auth-server";
 import { m } from "@/paraglide/messages";
-
-function getDeviceName(session: SelfServiceAccountSession): string {
-  return m.session_device({ browser: session.browser, system: session.operatingSystem });
-}
 
 function FreshSessionRequiredFooter({ onError }: { onError: (message: string) => void }) {
   const [pending, setPending] = React.useState(false);
@@ -77,7 +64,7 @@ function RevokeOwnedSession({ session }: { session: SelfServiceAccountSession })
         </Button>
       }
       title={m.session_end_title()}
-      description={m.session_end_description({ device: getDeviceName(session) })}
+      description={m.session_end_description({ device: getSessionDeviceName(session) })}
       confirmLabel={m.session_end()}
       getErrorMessage={(cause) => accountSecurityError(cause, m.session_end_failed())}
       renderErrorFooter={freshSessionFooter}
@@ -122,37 +109,12 @@ export function AccountOwnedSessions({ sessions }: { sessions: SelfServiceAccoun
     >
       <ItemGroup className="gap-3">
         {sessions.map((session) => (
-          <Item key={session.sessionId} variant="outline">
-            <ItemMedia variant="icon">
-              <MonitorSmartphoneIcon />
-            </ItemMedia>
-            <ItemContent>
-              <ItemTitle>
-                {getDeviceName(session)}
-                {session.isCurrent && <Badge variant="secondary">{m.session_current()}</Badge>}
-              </ItemTitle>
-              <div className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
-                <span className="break-all">{session.ipAddress}</span>
-                <span>
-                  <RichMessage
-                    parts={m.session_last_active.parts()}
-                    tags={{ date: () => <LocalDateTime value={session.updatedAt} /> }}
-                  />
-                </span>
-                <span>
-                  <RichMessage
-                    parts={m.session_expires.parts()}
-                    tags={{ date: () => <LocalDateTime value={session.expiresAt} format="date" /> }}
-                  />
-                </span>
-              </div>
-            </ItemContent>
-            {!session.isCurrent && (
-              <ItemActions>
-                <RevokeOwnedSession session={session} />
-              </ItemActions>
-            )}
-          </Item>
+          <SessionItem
+            key={session.sessionId}
+            session={session}
+            badge={session.isCurrent && <Badge variant="secondary">{m.session_current()}</Badge>}
+            action={!session.isCurrent && <RevokeOwnedSession session={session} />}
+          />
         ))}
       </ItemGroup>
     </PageSection>

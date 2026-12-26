@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import {
   Select,
   SelectContent,
@@ -32,10 +32,12 @@ import {
   BAN_REASON_PRESETS,
   banReasonSchema,
   formatBanDuration,
+  formatBanReason,
   translateBanAccountError,
   type BanDuration,
 } from "@/lib/admin-security";
 import { banAccount } from "@/lib/admin-server";
+import { m } from "@/paraglide/messages";
 
 const CUSTOM_REASON = "custom" as const;
 const reasonChoices = [...BAN_REASON_PRESETS, CUSTOM_REASON] as const;
@@ -51,11 +53,15 @@ const banFormSchema = v.pipe(
       (input) =>
         input.reasonChoice !== CUSTOM_REASON ||
         v.safeParse(banReasonSchema, input.customReason).success,
-      "Enter a custom reason from 1 through 500 characters",
+      () => m.ban_reason_required(),
     ),
     ["customReason"],
   ),
 );
+
+function getReasonLabel(reason: (typeof reasonChoices)[number]): string {
+  return reason === CUSTOM_REASON ? m.ban_reason_custom() : formatBanReason(reason);
+}
 
 type BanFormValue = v.InferInput<typeof banFormSchema>;
 
@@ -95,8 +101,7 @@ export function BanAccountAction({
           },
         });
         toast.add({
-          title: "Account banned",
-          description: `${accountName}'s Sessions and OAuth tokens have been invalidated.`,
+          title: m.ban_done(),
           type: "success",
         });
         setOpen(false);
@@ -121,8 +126,8 @@ export function BanAccountAction({
         setError(null);
       }}
     >
-      <AlertDialogTrigger render={<Button variant="destructive" />}>
-        {retry ? "Retry Ban" : "Ban Account"}
+      <AlertDialogTrigger render={<Button variant={retry ? "outline" : "destructive"} />}>
+        {retry ? m.ban_retry() : m.ban_submit()}
       </AlertDialogTrigger>
       <AlertDialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <form
@@ -134,9 +139,9 @@ export function BanAccountAction({
           }}
         >
           <AlertDialogHeader>
-            <AlertDialogTitle>{retry ? "Retry Account Ban" : "Ban Account"}</AlertDialogTitle>
+            <AlertDialogTitle>{retry ? m.ban_retry() : m.ban_title()}</AlertDialogTitle>
             <AlertDialogDescription>
-              Confirm the security action for {accountName} ({accountEmail}).
+              {m.ban_description({ name: accountName, email: accountEmail })}
             </AlertDialogDescription>
           </AlertDialogHeader>
 
@@ -151,8 +156,11 @@ export function BanAccountAction({
             <form.Field name="reasonChoice">
               {(field) => (
                 <Field>
-                  <FieldLabel htmlFor="ban-reason">Reason</FieldLabel>
+                  <FieldLabel htmlFor="ban-reason">{m.ban_reason()}</FieldLabel>
                   <Select
+                    items={Object.fromEntries(
+                      reasonChoices.map((reason) => [reason, getReasonLabel(reason)]),
+                    )}
                     value={field.state.value}
                     onValueChange={(value) => {
                       clearSubmissionError();
@@ -167,7 +175,7 @@ export function BanAccountAction({
                     <SelectContent>
                       {reasonChoices.map((reason) => (
                         <SelectItem key={reason} value={reason}>
-                          {reason === CUSTOM_REASON ? "Custom reason" : reason}
+                          {getReasonLabel(reason)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -183,7 +191,7 @@ export function BanAccountAction({
                   <form.Field name="customReason">
                     {(field) => (
                       <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
-                        <FieldLabel htmlFor="ban-custom-reason">Custom reason</FieldLabel>
+                        <FieldLabel htmlFor="ban-custom-reason">{m.ban_reason_custom()}</FieldLabel>
                         <Textarea
                           id="ban-custom-reason"
                           name={field.name}
@@ -195,7 +203,6 @@ export function BanAccountAction({
                           }}
                           aria-invalid={field.state.meta.errors.length > 0}
                         />
-                        <FieldDescription>1–500 characters after trimming.</FieldDescription>
                         <FieldError errors={field.state.meta.errors} />
                       </Field>
                     )}
@@ -207,8 +214,11 @@ export function BanAccountAction({
             <form.Field name="duration">
               {(field) => (
                 <Field>
-                  <FieldLabel htmlFor="ban-duration">Duration</FieldLabel>
+                  <FieldLabel htmlFor="ban-duration">{m.ban_duration()}</FieldLabel>
                   <Select
+                    items={Object.fromEntries(
+                      BAN_DURATIONS.map((duration) => [duration, formatBanDuration(duration)]),
+                    )}
                     value={field.state.value}
                     onValueChange={(value) => {
                       clearSubmissionError();
@@ -232,26 +242,6 @@ export function BanAccountAction({
                 </Field>
               )}
             </form.Field>
-
-            <form.Subscribe selector={(state) => state.values}>
-              {(value) => (
-                <div className="flex flex-col gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-4 text-sm">
-                  <p className="font-medium">Confirm these effects</p>
-                  <dl className="grid gap-2 sm:grid-cols-[7rem_1fr]">
-                    <dt className="text-muted-foreground">Target</dt>
-                    <dd>{accountName}</dd>
-                    <dt className="text-muted-foreground">Reason</dt>
-                    <dd>{selectedReason(value) || "Enter a custom reason"}</dd>
-                    <dt className="text-muted-foreground">Duration</dt>
-                    <dd>{formatBanDuration(value.duration)}</dd>
-                  </dl>
-                  <p className="text-muted-foreground">
-                    Every active Session and issued OAuth refresh or opaque access token will be
-                    invalidated. Application Authorizations will be preserved.
-                  </p>
-                </div>
-              )}
-            </form.Subscribe>
           </FieldGroup>
 
           <AlertDialogFooter className="mt-6">
@@ -259,7 +249,7 @@ export function BanAccountAction({
               {(isSubmitting) => (
                 <>
                   <AlertDialogCancel type="button" disabled={isSubmitting}>
-                    Cancel
+                    {m.action_cancel()}
                   </AlertDialogCancel>
                   <AlertDialogAction
                     type="submit"
@@ -267,7 +257,7 @@ export function BanAccountAction({
                     loading={isSubmitting}
                     disabled={isSubmitting}
                   >
-                    {retry ? "Retry Ban" : "Ban Account"}
+                    {retry ? m.ban_retry() : m.ban_submit()}
                   </AlertDialogAction>
                 </>
               )}

@@ -38,6 +38,7 @@ import { toast } from "@/components/ui/toast";
 import { deleteOAuthClient, setOAuthClientDisabled } from "@/lib/oauth-server";
 import { getOAuthManagementActionError } from "@/lib/oauth-policy";
 import { Link, useRouter } from "@tanstack/react-router";
+import { m } from "@/paraglide/messages";
 
 export function OAuthClientActions({ client }: { client: OAuthClientDialogClient }) {
   const router = useRouter();
@@ -50,24 +51,22 @@ export function OAuthClientActions({ client }: { client: OAuthClientDialogClient
 
   const isConfidential = client.tokenEndpointAuthMethod !== "none";
   const isDisabled = Boolean(client.disabled);
+  const name = client.name || m.client_unnamed();
 
   const changeStatus = async (disabled: boolean) => {
     setPending("status");
     try {
       await setOAuthClientDisabled({ data: { clientId: client.clientId, disabled } });
       toast.add({
-        title: disabled ? "OAuth client disabled" : "OAuth client enabled",
-        description: disabled
-          ? "New and existing token use is blocked immediately; application authorizations remain."
-          : "New authorization and token flows are available again. Existing unexpired tokens can be used again.",
+        title: disabled ? m.client_disabled_toast() : m.client_enabled_toast(),
+        description: disabled ? m.client_disabled_description() : m.client_enabled_description(),
         type: "success",
       });
       setStatusConfirmOpen(false);
       await router.invalidate();
     } catch (cause) {
       toast.add({
-        title: disabled ? "Unable to disable client" : "Unable to enable client",
-        description: getOAuthManagementActionError("status", cause),
+        title: getOAuthManagementActionError("status", cause),
         type: "error",
       });
     } finally {
@@ -82,16 +81,14 @@ export function OAuthClientActions({ client }: { client: OAuthClientDialogClient
     try {
       await deleteOAuthClient({ data: { clientId: client.clientId } });
       toast.add({
-        title: "OAuth client deleted",
-        description: "The client and dependent authorization state were removed.",
+        title: m.client_deleted_toast(),
         type: "success",
       });
       setDeleteConfirmOpen(false);
       await router.invalidate();
     } catch (cause) {
       toast.add({
-        title: "Unable to delete OAuth client",
-        description: getOAuthManagementActionError("delete", cause),
+        title: getOAuthManagementActionError("delete", cause),
         type: "error",
       });
     } finally {
@@ -103,14 +100,13 @@ export function OAuthClientActions({ client }: { client: OAuthClientDialogClient
     try {
       await navigator.clipboard.writeText(client.clientId);
       toast.add({
-        title: "Client ID copied",
-        description: "The OAuth client ID is ready to paste.",
+        title: m.copy_done({ label: m.client_id() }),
         type: "success",
       });
     } catch {
       toast.add({
-        title: "Unable to copy client ID",
-        description: "Copy the client ID manually from the table.",
+        title: m.copy_failed({ label: m.client_id() }),
+        description: m.copy_failed_hint(),
         type: "error",
       });
     }
@@ -126,20 +122,20 @@ export function OAuthClientActions({ client }: { client: OAuthClientDialogClient
               variant="ghost"
               size="icon-sm"
               loading={pending !== null}
-              aria-label={`Actions for ${client.name ?? "OAuth client"}`}
+              aria-label={m.client_actions({ name })}
             />
           }
         >
           <Ellipsis />
         </DropdownMenuTrigger>
-        <DropdownMenuContent className="w-44 whitespace-nowrap" align="end">
+        <DropdownMenuContent className="min-w-44 whitespace-nowrap" align="end">
           <DropdownMenuItem onClick={() => void copyClientId()}>
             <Clipboard />
-            Copy client ID
+            {m.copy_label({ label: m.client_id() })}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setEditOpen(true)}>
             <Pencil />
-            Edit
+            {m.client_edit()}
           </DropdownMenuItem>
           <DropdownMenuItem
             render={
@@ -151,34 +147,34 @@ export function OAuthClientActions({ client }: { client: OAuthClientDialogClient
             }
           >
             <UsersRound />
-            Manage access
+            {m.client_manage_access()}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setActivityOpen(true)}>
             <Eye />
-            View activity
+            {m.client_view_activity()}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           {isDisabled ? (
             <DropdownMenuItem onClick={enable}>
               <CircleCheck />
-              Enable
+              {m.client_enable()}
             </DropdownMenuItem>
           ) : (
             <DropdownMenuItem onClick={() => setStatusConfirmOpen(true)}>
               <CircleOff />
-              Disable
+              {m.client_disable()}
             </DropdownMenuItem>
           )}
           {isConfidential && (
             <DropdownMenuItem onClick={() => setRotateOpen(true)}>
               <RotateCcw />
-              Rotate secret
+              {m.client_rotate()}
             </DropdownMenuItem>
           )}
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onClick={() => setDeleteConfirmOpen(true)}>
             <Trash2 />
-            Delete
+            {m.client_delete()}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -199,18 +195,18 @@ export function OAuthClientActions({ client }: { client: OAuthClientDialogClient
       <ClientActionDialog
         open={statusConfirmOpen}
         onOpenChange={setStatusConfirmOpen}
-        title={`Disable ${client.name ?? client.clientId}?`}
-        description="New authorization, token exchange, refresh, client authentication, and existing access token use will be blocked immediately. Application authorizations remain; re-enabling restores any token that has not expired or been revoked."
-        actionLabel="Disable"
+        title={m.client_disable_title({ name })}
+        description={m.client_disable_description()}
+        actionLabel={m.client_disable()}
         pending={pending === "status"}
         onConfirm={() => changeStatus(true)}
       />
       <ClientActionDialog
         open={deleteConfirmOpen}
         onOpenChange={setDeleteConfirmOpen}
-        title={`Permanently delete ${client.name ?? client.clientId}?`}
-        description="The OAuth client, its application authorizations, refresh tokens, access tokens, and dependent provider state will be removed. Management activity is retained. This cannot be undone."
-        actionLabel="Delete permanently"
+        title={m.client_delete_title({ name })}
+        description={m.client_delete_description()}
+        actionLabel={m.client_delete_submit()}
         destructive
         pending={pending === "delete"}
         onConfirm={remove}
@@ -246,7 +242,7 @@ function ClientActionDialog({
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={pending}>{m.action_cancel()}</AlertDialogCancel>
           <AlertDialogAction
             variant={destructive ? "destructive" : "default"}
             loading={pending}

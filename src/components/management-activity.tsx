@@ -1,63 +1,71 @@
+import { ActivityPage } from "@/components/activity-page";
 import { DataTable, type DataTableColumnDef } from "@/components/data-table";
 import { ActivityCell } from "@/components/oauth-client-activity";
-import { RelativeTime } from "@/components/relative-time";
-import { PageHeader } from "@/components/page-header";
 import { PageNavigation } from "@/components/page-navigation";
+import { RelativeTime } from "@/components/relative-time";
 import type {
   OAuthClientActivityListResult,
   OAuthClientActivityRecord,
 } from "@/lib/oauth-activity";
+import { m } from "@/paraglide/messages";
+
+function ClientSnapshot({ record }: { record: OAuthClientActivityRecord }) {
+  return (
+    <div className="min-w-0">
+      <div className="font-medium">{record.clientName}</div>
+      <div className="font-mono text-xs break-all text-muted-foreground">{record.clientId}</div>
+    </div>
+  );
+}
+
+const columns: DataTableColumnDef<OAuthClientActivityRecord>[] = [
+  {
+    accessorKey: "clientName",
+    header: () => m.column_application(),
+    cell: ({ row }) => <ClientSnapshot record={row.original} />,
+  },
+  {
+    id: "activity",
+    header: () => m.column_change(),
+    cell: ({ row }) => <ActivityCell record={row.original} />,
+  },
+  {
+    accessorKey: "createdAt",
+    header: () => m.column_time(),
+    cell: ({ row }) => (
+      <span className="whitespace-nowrap">
+        <RelativeTime value={row.original.createdAt} />
+      </span>
+    ),
+  },
+];
 
 export function ManagementActivity({ result }: { result: OAuthClientActivityListResult }) {
-  const columns: DataTableColumnDef<OAuthClientActivityRecord>[] = [
-    {
-      accessorKey: "createdAt",
-      header: "When",
-      cell: ({ row }) => (
-        <span className="whitespace-nowrap text-sm">
-          <RelativeTime value={row.original.createdAt} />
-        </span>
-      ),
-    },
-    {
-      accessorKey: "clientName",
-      header: "Application",
-      cell: ({ row }) => (
-        <div className="min-w-36">
-          <div>{row.original.clientName}</div>
-          <div className="font-mono text-xs text-muted-foreground">{row.original.clientId}</div>
-        </div>
-      ),
-    },
-    {
-      id: "activity",
-      header: "Activity",
-      cell: ({ row }) => <ActivityCell record={row.original} />,
-    },
-  ];
-
   return (
-    <div className="w-full max-w-7xl flex flex-col gap-6">
-      <PageHeader
-        title="Management activity"
-        description="Changes to OAuth clients you own. Deleted-client snapshots remain here."
+    <ActivityPage>
+      <DataTable
+        data={result.activity}
+        columns={columns}
+        getRowId={(record) => record.id}
+        renderListItem={(record) => (
+          <div className="flex flex-col gap-2 px-4 py-3 text-sm">
+            <ActivityCell record={record} />
+            <div className="flex items-end justify-between gap-3 pl-6">
+              <ClientSnapshot record={record} />
+              <span className="shrink-0 text-xs">
+                <RelativeTime value={record.createdAt} />
+              </span>
+            </div>
+          </div>
+        )}
+        emptyMessage={m.client_activity_empty()}
+        emptyDescription={m.client_activity_empty_description()}
       />
-      <section className="flex flex-col gap-4" aria-labelledby="management-activity-list-title">
-        <h2 id="management-activity-list-title" className="text-lg font-semibold tracking-tight">
-          Activity
-        </h2>
-        <DataTable
-          data={result.activity}
-          columns={columns}
-          getRowId={(record) => record.id}
-          emptyMessage="No management activity yet."
-        />
-        <PageNavigation
-          page={result.page}
-          totalPages={result.totalPages}
-          linkTo={(page) => ({ to: "/admin/management-activity", search: { page } })}
-        />
-      </section>
-    </div>
+      <PageNavigation
+        page={result.page}
+        totalPages={result.totalPages}
+        linkTo={(page) => ({ to: "/admin/management-activity", search: { page } })}
+      />
+    </ActivityPage>
   );
 }

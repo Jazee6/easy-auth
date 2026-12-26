@@ -6,14 +6,14 @@ import type { AccountBanState, AccountRoleFilter } from "@/lib/admin-accounts";
 
 export function RoleBadge({ role }: { role: AccountRoleFilter }) {
   return role === "administrator" ? (
-    <Badge>
+    <Badge variant="secondary">
       <ShieldCheck aria-hidden="true" />
-      Administrator
+      {m.role_administrator()}
     </Badge>
   ) : (
     <Badge variant="secondary">
       <User aria-hidden="true" />
-      Standard
+      {m.role_standard()}
     </Badge>
   );
 }
@@ -22,12 +22,12 @@ export function EmailVerificationBadge({ emailVerified }: { emailVerified: boole
   return emailVerified ? (
     <Badge variant="secondary">
       <MailCheck aria-hidden="true" />
-      Verified
+      {m.email_verified()}
     </Badge>
   ) : (
     <Badge variant="outline">
       <MailQuestion aria-hidden="true" />
-      Unverified
+      {m.email_unverified()}
     </Badge>
   );
 }
@@ -37,20 +37,20 @@ export function BanBadge({ banState }: { banState: AccountBanState }) {
     return (
       <Badge variant="outline">
         <ShieldCheck aria-hidden="true" />
-        Unrestricted
+        {m.ban_none()}
       </Badge>
     );
   if (banState === "active")
     return (
       <Badge variant="destructive">
         <Ban aria-hidden="true" />
-        Banned
+        {m.ban_active()}
       </Badge>
     );
   return (
     <Badge variant="secondary">
       <History aria-hidden="true" />
-      Expired
+      {m.ban_expired()}
     </Badge>
   );
 }

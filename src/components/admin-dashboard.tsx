@@ -1,247 +1,89 @@
-import { Link } from "@tanstack/react-router";
-import {
-  Activity,
-  AppWindow,
-  ArrowRight,
-  Ban,
-  CalendarPlus,
-  LayoutDashboard,
-  ShieldAlert,
-  Users,
-} from "lucide-react";
+import { Link, linkOptions, type LinkOptions } from "@tanstack/react-router";
+import { ArrowRight } from "lucide-react";
 
-import { LocalDateTime } from "@/components/local-date-time";
+import { Page, PageSection } from "@/components/page";
 import { PageHeader } from "@/components/page-header";
-import { SecurityActivityActionBadge } from "@/components/security-activity-table";
+import { SecurityActivityTable } from "@/components/security-activity-table";
 import { buttonVariants } from "@/components/ui/button";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemMedia,
-  ItemTitle,
-} from "@/components/ui/item";
+import { Card, CardContent } from "@/components/ui/card";
 import type { AdminDashboardResult } from "@/lib/admin-dashboard";
-import type { SecurityActivityItem } from "@/lib/admin-security";
+import { htmlLang } from "@/lib/interface-language";
+import { m } from "@/paraglide/messages";
+import { getLocale } from "@/paraglide/runtime";
 
-const numberFormatter = new Intl.NumberFormat("en-US");
-
-function MetricCard({
-  title,
-  value,
-  description,
-  icon: Icon,
-}: {
-  title: string;
-  value: number;
-  description: string;
-  icon: typeof Users;
-}) {
-  return (
-    <Card size="sm">
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
-        <CardAction>
-          <Icon className="size-5 text-muted-foreground" aria-hidden="true" />
-        </CardAction>
-      </CardHeader>
-      <CardContent>
-        <p className="text-3xl font-semibold tabular-nums">{numberFormatter.format(value)}</p>
+function Metric({ label, value, link }: { label: string; value: number; link?: LinkOptions }) {
+  const card = (
+    <Card size="sm" className={link && "transition-colors group-hover:bg-muted"}>
+      <CardContent className="flex flex-col gap-1">
+        <span className="flex items-center justify-between gap-2 text-muted-foreground">
+          {label}
+          {link && <ArrowRight className="size-4" aria-hidden="true" />}
+        </span>
+        <span className="text-3xl font-semibold tracking-tight tabular-nums">
+          {new Intl.NumberFormat(htmlLang[getLocale()]).format(value)}
+        </span>
       </CardContent>
     </Card>
   );
-}
-
-function RecentActivity({ activity }: { activity: SecurityActivityItem[] }) {
-  if (activity.length === 0) {
-    return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <ShieldAlert />
-          </EmptyMedia>
-          <EmptyTitle>No Security activity yet.</EmptyTitle>
-          <EmptyDescription>
-            Completed Standard Account security actions appear here.
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    );
-  }
-
+  if (!link) return card;
   return (
-    <ItemGroup>
-      {activity.map((item) => (
-        <Item key={item.activityId} variant="outline" size="sm">
-          <ItemContent>
-            <ItemTitle>
-              <SecurityActivityActionBadge action={item.action} />
-              <span>{item.targetName}</span>
-            </ItemTitle>
-            <ItemDescription>
-              {item.actorName} acted on {item.targetEmail} ·{" "}
-              <LocalDateTime value={item.createdAt} />
-            </ItemDescription>
-          </ItemContent>
-        </Item>
-      ))}
-    </ItemGroup>
+    <Link
+      {...link}
+      className="group rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
+      {card}
+    </Link>
   );
 }
 
+const newestAccounts = { q: "", sort: "createdAt", direction: "desc", page: 1 } as const;
+
 export function AdminDashboard({ dashboard }: { dashboard: AdminDashboardResult }) {
-  const metrics = [
-    {
-      title: "Accounts",
-      value: dashboard.metrics.totalAccounts,
-      description: "Whole Identity Domain",
-      icon: Users,
-    },
-    {
-      title: "Current Bans",
-      value: dashboard.metrics.currentBans,
-      description: "Effective restrictions",
-      icon: Ban,
-    },
-    {
-      title: "Active Sessions",
-      value: dashboard.metrics.activeSessions,
-      description: "Unexpired Sessions",
-      icon: Activity,
-    },
-    {
-      title: "Recent Accounts",
-      value: dashboard.metrics.recentAccounts,
-      description: "Previous rolling 7 days",
-      icon: CalendarPlus,
-    },
-  ];
-
+  const { metrics, recentActivity } = dashboard;
   return (
-    <div className="w-full max-w-7xl flex flex-col gap-8">
-      <PageHeader title="Dashboard" description="Identity Domain account and security overview." />
+    <Page>
+      <PageHeader title={m.nav_dashboard()} />
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Dashboard metrics">
-        {metrics.map((metric) => (
-          <MetricCard key={metric.title} {...metric} />
-        ))}
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label={m.dashboard_metrics()}>
+        <Metric
+          label={m.dashboard_accounts()}
+          value={metrics.totalAccounts}
+          link={linkOptions({
+            to: "/admin/accounts",
+            search: { ...newestAccounts, sort: "name", direction: "asc" },
+          })}
+        />
+        <Metric
+          label={m.dashboard_recent()}
+          value={metrics.recentAccounts}
+          link={linkOptions({ to: "/admin/accounts", search: newestAccounts })}
+        />
+        <Metric
+          label={m.dashboard_bans()}
+          value={metrics.currentBans}
+          link={linkOptions({
+            to: "/admin/accounts",
+            search: { ...newestAccounts, ban: "active" },
+          })}
+        />
+        <Metric label={m.dashboard_sessions()} value={metrics.activeSessions} />
       </section>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
-        <Card>
-          <CardHeader>
-            <CardTitle>Recent Security activity</CardTitle>
-            <CardDescription>Latest best-effort operational history.</CardDescription>
-            <CardAction>
-              <Link
-                to="/admin/security-activity"
-                search={{ q: "", page: 1 }}
-                className={buttonVariants({ variant: "ghost", size: "sm" })}
-              >
-                View all
-                <ArrowRight />
-              </Link>
-            </CardAction>
-          </CardHeader>
-          <CardContent>
-            <RecentActivity activity={dashboard.recentActivity} />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Destinations</CardTitle>
-            <CardDescription>Continue an administrative task.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ItemGroup>
-              <Item
-                variant="outline"
-                size="sm"
-                render={
-                  <Link
-                    to="/admin/accounts"
-                    search={{ q: "", sort: "createdAt", direction: "desc", page: 1 }}
-                  />
-                }
-              >
-                <ItemMedia variant="icon">
-                  <Users />
-                </ItemMedia>
-                <ItemContent>
-                  <ItemTitle>Accounts</ItemTitle>
-                  <ItemDescription>Browse the Identity Domain.</ItemDescription>
-                </ItemContent>
-                <ItemActions>
-                  <ArrowRight />
-                </ItemActions>
-              </Item>
-              <Item variant="outline" size="sm" render={<Link to="/admin/clients" />}>
-                <ItemMedia variant="icon">
-                  <AppWindow />
-                </ItemMedia>
-                <ItemContent>
-                  <ItemTitle>Clients</ItemTitle>
-                  <ItemDescription>Manage clients you created.</ItemDescription>
-                </ItemContent>
-                <ItemActions>
-                  <ArrowRight />
-                </ItemActions>
-              </Item>
-              <Item
-                variant="outline"
-                size="sm"
-                render={<Link to="/admin/security-activity" search={{ q: "", page: 1 }} />}
-              >
-                <ItemMedia variant="icon">
-                  <ShieldAlert />
-                </ItemMedia>
-                <ItemContent>
-                  <ItemTitle>Security activity</ItemTitle>
-                  <ItemDescription>Investigate Standard Account actions.</ItemDescription>
-                </ItemContent>
-                <ItemActions>
-                  <ArrowRight />
-                </ItemActions>
-              </Item>
-              <Item
-                variant="outline"
-                size="sm"
-                render={<Link to="/admin/management-activity" search={{ page: 1 }} />}
-              >
-                <ItemMedia variant="icon">
-                  <LayoutDashboard />
-                </ItemMedia>
-                <ItemContent>
-                  <ItemTitle>Management activity</ItemTitle>
-                  <ItemDescription>Review changes to clients you own.</ItemDescription>
-                </ItemContent>
-                <ItemActions>
-                  <ArrowRight />
-                </ItemActions>
-              </Item>
-            </ItemGroup>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+      <PageSection
+        title={m.dashboard_activity()}
+        actions={
+          <Link
+            to="/admin/security-activity"
+            search={{ q: "", page: 1 }}
+            className={buttonVariants({ variant: "ghost", size: "sm" })}
+          >
+            {m.dashboard_view_all()}
+            <ArrowRight />
+          </Link>
+        }
+      >
+        <SecurityActivityTable activity={recentActivity} global />
+      </PageSection>
+    </Page>
   );
 }

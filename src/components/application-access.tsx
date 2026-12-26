@@ -7,6 +7,7 @@ import * as v from "valibot";
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
 import { DataTable, type DataTableColumnDef } from "@/components/data-table";
 import { LocalDateTime } from "@/components/local-date-time";
+import { Page, PageSection } from "@/components/page";
 import { PageHeader } from "@/components/page-header";
 import { PageNavigation } from "@/components/page-navigation";
 import {
@@ -84,6 +85,7 @@ import {
   searchApplicationAccessCandidates,
   setApplicationAccessMode,
 } from "@/lib/oauth-server";
+import { m } from "@/paraglide/messages";
 
 interface AccessClient {
   clientId: string;
@@ -94,18 +96,22 @@ interface AccessClient {
 const accessModeOptions = [
   {
     value: "all",
-    title: "All accounts",
-    description: "Any account in this instance can use the application.",
+    title: m.client_access_all,
+    description: m.access_mode_all_description,
   },
   {
     value: "restricted",
-    title: "Listed accounts",
-    description: "Only accounts on the access list can use it. Administrators are not exempt.",
+    title: m.client_access_restricted,
+    description: m.access_mode_restricted_description,
   },
-] as const satisfies { value: ApplicationAccessMode; title: string; description: string }[];
+] as const satisfies {
+  value: ApplicationAccessMode;
+  title: () => string;
+  description: () => string;
+}[];
 
 function getClientName(client: AccessClient): string {
-  return client.name || "Unnamed application";
+  return client.name || m.client_unnamed();
 }
 
 function AccountAvatar({ account }: { account: ApplicationAccessAccount }) {
@@ -117,13 +123,22 @@ function AccountAvatar({ account }: { account: ApplicationAccessAccount }) {
   );
 }
 
+function AccountIdentity({ account }: { account: ApplicationAccessAccount }) {
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <AccountAvatar account={account} />
+      <div className="min-w-0">
+        <div className="truncate font-medium">{account.name}</div>
+        <div className="truncate text-muted-foreground">{account.email}</div>
+      </div>
+    </div>
+  );
+}
+
 function getRestrictionEffect(accountsLosingAccess: number): string {
-  if (accountsLosingAccess === 0) {
-    return "Accounts that are not on the access list can no longer sign in to it.";
-  }
-  const accounts =
-    accountsLosingAccess === 1 ? "1 account is" : `${accountsLosingAccess} accounts are`;
-  return `${accounts} signed in to it but not on the access list. Their tokens stop working immediately.`;
+  return accountsLosingAccess === 0
+    ? m.access_restrict_description()
+    : m.access_restrict_count({ count: accountsLosingAccess });
 }
 
 function AccessModeSelector({
@@ -148,10 +163,10 @@ function AccessModeSelector({
       await router.invalidate();
       setOpen(false);
       toast.add({
-        title: isRestricting ? "Access restricted" : "Access opened",
+        title: isRestricting ? m.client_activity_restricted() : m.client_activity_opened(),
         description: isRestricting
-          ? "Only accounts on the access list can use this application."
-          : "Every account can use this application.",
+          ? m.client_activity_restricted_summary()
+          : m.client_activity_opened_summary(),
         type: "success",
       });
     } catch (cause) {
@@ -164,7 +179,7 @@ function AccessModeSelector({
   return (
     <>
       <FieldSet>
-        <FieldLegend>Who can use this application</FieldLegend>
+        <FieldLegend>{m.access_mode_title()}</FieldLegend>
         <RadioGroup
           className="sm:grid-cols-2"
           value={client.accessMode}
@@ -179,8 +194,8 @@ function AccessModeSelector({
             <FieldLabel key={option.value} htmlFor={`access-mode-${option.value}`}>
               <Field orientation="horizontal">
                 <FieldContent>
-                  <FieldTitle>{option.title}</FieldTitle>
-                  <FieldDescription>{option.description}</FieldDescription>
+                  <FieldTitle>{option.title()}</FieldTitle>
+                  <FieldDescription>{option.description()}</FieldDescription>
                 </FieldContent>
                 <RadioGroupItem value={option.value} id={`access-mode-${option.value}`} />
               </Field>
@@ -202,13 +217,13 @@ function AccessModeSelector({
           <AlertDialogHeader>
             <AlertDialogTitle>
               {isRestricting
-                ? `Restrict ${getClientName(client)} to listed accounts?`
-                : `Open ${getClientName(client)} to all accounts?`}
+                ? m.access_restrict_title({ name: getClientName(client) })
+                : m.access_open_title({ name: getClientName(client) })}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {isRestricting
                 ? getRestrictionEffect(accountsLosingAccess)
-                : "Any account in this instance will be able to use it. The access list is kept."}
+                : m.access_open_description()}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {error && (
@@ -218,14 +233,14 @@ function AccessModeSelector({
             </Alert>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={pending}>{m.action_cancel()}</AlertDialogCancel>
             <AlertDialogAction
               variant={isRestricting ? "destructive" : "default"}
               loading={pending}
               disabled={pending}
               onClick={() => void confirm()}
             >
-              {isRestricting ? "Restrict access" : "Open access"}
+              {isRestricting ? m.access_restrict_submit() : m.access_open_submit()}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -238,8 +253,8 @@ const candidateSearchSchema = v.object({
   query: v.pipe(
     v.string(),
     v.trim(),
-    v.nonEmpty("Enter a name or login email"),
-    v.maxLength(200, "Use at most 200 characters"),
+    v.nonEmpty(() => m.access_search_required()),
+    v.maxLength(200, () => m.access_search_too_long()),
   ),
 });
 
@@ -261,7 +276,7 @@ function AddAccountDialog({ client }: { client: AccessClient }) {
           }),
         );
       } catch {
-        setError("Unable to search accounts. Try again.");
+        setError(m.access_search_failed());
       }
     },
   });
@@ -300,14 +315,12 @@ function AddAccountDialog({ client }: { client: AccessClient }) {
     >
       <ResponsiveDialogTrigger render={<Button />}>
         <Plus />
-        Add account
+        {m.access_add()}
       </ResponsiveDialogTrigger>
       <ResponsiveDialogContent className="sm:max-w-md">
         <ResponsiveDialogHeader>
-          <ResponsiveDialogTitle>Add account</ResponsiveDialogTitle>
-          <ResponsiveDialogDescription>
-            The person needs an account in this instance first.
-          </ResponsiveDialogDescription>
+          <ResponsiveDialogTitle>{m.access_add()}</ResponsiveDialogTitle>
+          <ResponsiveDialogDescription>{m.access_add_description()}</ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
         <form
           noValidate
@@ -320,7 +333,7 @@ function AddAccountDialog({ client }: { client: AccessClient }) {
           <form.Field name="query">
             {(field) => (
               <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
-                <FieldLabel htmlFor="access-account-search">Name or login email</FieldLabel>
+                <FieldLabel htmlFor="access-account-search">{m.access_search_label()}</FieldLabel>
                 <div className="flex gap-2">
                   <Input
                     id="access-account-search"
@@ -339,7 +352,7 @@ function AddAccountDialog({ client }: { client: AccessClient }) {
                         loading={isSubmitting}
                         disabled={isSubmitting}
                       >
-                        Search
+                        {m.access_search()}
                       </Button>
                     )}
                   </form.Subscribe>
@@ -361,7 +374,7 @@ function AddAccountDialog({ client }: { client: AccessClient }) {
               <EmptyMedia variant="icon">
                 <UserSearch />
               </EmptyMedia>
-              <EmptyTitle>No accounts found.</EmptyTitle>
+              <EmptyTitle>{m.accounts_empty()}</EmptyTitle>
             </EmptyHeader>
           </Empty>
         )}
@@ -382,13 +395,15 @@ function AddAccountDialog({ client }: { client: AccessClient }) {
                       variant="outline"
                       size="sm"
                       aria-label={
-                        account.isListed ? `${account.name} is added` : `Add ${account.name}`
+                        account.isListed
+                          ? m.access_added_label({ name: account.name })
+                          : m.access_add_label({ name: account.name })
                       }
                       loading={addingId === account.accountId}
                       disabled={account.isListed || addingId !== null}
                       onClick={() => void add(account)}
                     >
-                      {account.isListed ? "Added" : "Add"}
+                      {account.isListed ? m.access_added() : m.access_add_short()}
                     </Button>
                   </ItemActions>
                 </Item>
@@ -396,8 +411,7 @@ function AddAccountDialog({ client }: { client: AccessClient }) {
             </ItemGroup>
             {candidates.length === ACCESS_CANDIDATE_LIMIT && (
               <p className="text-sm text-muted-foreground">
-                Showing the first {ACCESS_CANDIDATE_LIMIT} matches. Search more precisely to see
-                others.
+                {m.access_search_limit({ count: ACCESS_CANDIDATE_LIMIT })}
               </p>
             )}
           </div>
@@ -418,17 +432,21 @@ function RemoveAccountAction({
   return (
     <ConfirmActionDialog
       trigger={
-        <Button variant="outline" size="sm" aria-label={`Remove ${account.name}`}>
-          Remove
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label={m.access_remove_label({ name: account.name })}
+        >
+          {m.access_remove()}
         </Button>
       }
-      title={`Remove ${account.name}?`}
+      title={m.access_remove_title({ name: account.name })}
       description={
         client.accessMode === "restricted"
-          ? `${account.email} can no longer use ${getClientName(client)}, and its tokens stop working immediately.`
-          : `${account.email} can still use ${getClientName(client)} while it is open to all accounts.`
+          ? m.access_remove_restricted({ email: account.email, application: getClientName(client) })
+          : m.access_remove_open({ email: account.email, application: getClientName(client) })
       }
-      confirmLabel="Remove account"
+      confirmLabel={m.access_remove_submit()}
       getErrorMessage={(cause) => getOAuthManagementActionError("access", cause)}
       onConfirm={async () => {
         await removeApplicationAccess({
@@ -447,14 +465,12 @@ export function ApplicationAccessNotFound() {
         <EmptyMedia variant="icon">
           <FileQuestion />
         </EmptyMedia>
-        <EmptyTitle>Client not found</EmptyTitle>
-        <EmptyDescription>
-          This client does not exist or was created by another administrator.
-        </EmptyDescription>
+        <EmptyTitle>{m.access_missing_title()}</EmptyTitle>
+        <EmptyDescription>{m.access_missing_description()}</EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
         <Link to="/admin/clients" className={buttonVariants({ variant: "outline" })}>
-          Back to Clients
+          {m.access_missing_back()}
         </Link>
       </EmptyContent>
     </Empty>
@@ -473,24 +489,14 @@ export function ApplicationAccess({
   const columns: DataTableColumnDef<ApplicationAccessEntry>[] = [
     {
       accessorKey: "name",
-      header: "Account",
-      cell: ({ row }) => (
-        <div className="flex min-w-44 items-center gap-3">
-          <AccountAvatar account={row.original} />
-          <div className="font-medium">{row.original.name}</div>
-        </div>
-      ),
-    },
-    {
-      accessorKey: "email",
-      header: "Login email",
-      cell: ({ row }) => <span className="whitespace-nowrap">{row.original.email}</span>,
+      header: () => m.column_account(),
+      cell: ({ row }) => <AccountIdentity account={row.original} />,
     },
     {
       accessorKey: "addedAt",
-      header: "Added",
+      header: () => m.column_added(),
       cell: ({ row }) => (
-        <span className="whitespace-nowrap">
+        <span className="whitespace-nowrap text-muted-foreground">
           <LocalDateTime value={row.original.addedAt} />
         </span>
       ),
@@ -507,44 +513,44 @@ export function ApplicationAccess({
   ];
 
   return (
-    <div className="w-full max-w-7xl flex flex-col gap-6">
-      <Breadcrumb>
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbLink render={<Link to="/admin/clients" />}>Clients</BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbPage>{getClientName(client)}</BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
-
-      <PageHeader title="Access" />
+    <Page>
+      <div className="flex flex-col gap-4">
+        <Breadcrumb>
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <BreadcrumbLink render={<Link to="/admin/clients" />}>
+                {m.nav_clients()}
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage>{getClientName(client)}</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+        <PageHeader title={m.access_page_title()} />
+      </div>
 
       <AccessModeSelector client={client} accountsLosingAccess={accountsLosingAccess} />
 
-      <section className="flex flex-col gap-4" aria-labelledby="access-list-title">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex flex-col gap-1">
-            <h2 id="access-list-title" className="text-lg font-semibold tracking-tight">
-              Access list
-            </h2>
-            {client.accessMode === "all" && (
-              <p className="text-sm text-muted-foreground">
-                Not in effect while the application is open to all accounts.
-              </p>
-            )}
-          </div>
-          <AddAccountDialog client={client} />
-        </div>
+      <PageSection
+        title={m.access_list_title()}
+        description={client.accessMode === "all" && m.access_list_inactive()}
+        actions={<AddAccountDialog client={client} />}
+      >
         <DataTable
           data={accessList.entries}
           columns={columns}
           getRowId={(account) => account.accountId}
-          emptyMessage="No accounts on the access list."
+          renderListItem={(account) => (
+            <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+              <AccountIdentity account={account} />
+              <RemoveAccountAction client={client} account={account} />
+            </div>
+          )}
+          emptyMessage={m.access_list_empty()}
           emptyDescription={
-            client.accessMode === "restricted" ? "No one can use this application." : undefined
+            client.accessMode === "restricted" ? m.access_list_empty_restricted() : undefined
           }
         />
         <PageNavigation
@@ -556,7 +562,7 @@ export function ApplicationAccess({
             search: { page },
           })}
         />
-      </section>
-    </div>
+      </PageSection>
+    </Page>
   );
 }
