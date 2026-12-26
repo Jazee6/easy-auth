@@ -9,7 +9,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { paraglideVitePlugin } from "@inlang/paraglide-js";
 
-import { paraglideOptions } from "./paraglide.config";
+import { paraglideOptions } from "./paraglide.config.ts";
 
 const config = defineConfig({
   resolve: { tsconfigPaths: true },
