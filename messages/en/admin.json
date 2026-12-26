@@ -1,1 +1,6 @@
-{}
+{
+  "activity_security": "Security activity",
+  "activity_management": "Management activity",
+  "access_page_title": "Application access",
+  "account_page_title": "Account details"
+}

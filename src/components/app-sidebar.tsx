@@ -1,16 +1,15 @@
-import * as React from "react";
-import { Link, useLocation } from "@tanstack/react-router";
+import type { ComponentProps } from "react";
+import { Link, linkOptions, useLocation, type LinkOptions } from "@tanstack/react-router";
 import {
-  Activity,
-  AppWindow,
-  IdCard,
-  KeyRound,
-  LayoutDashboard,
-  LayoutGrid,
-  Shield,
-  ShieldAlert,
-  User,
-  Users,
+  ActivityIcon,
+  AppWindowIcon,
+  IdCardIcon,
+  LayoutDashboardIcon,
+  LayoutGridIcon,
+  ShieldIcon,
+  UserIcon,
+  UsersIcon,
+  type LucideIcon,
 } from "lucide-react";
 
 import { NavUser } from "@/components/nav-user";
@@ -28,6 +27,90 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
+import { m } from "@/paraglide/messages";
+
+interface NavigationItem {
+  label: () => string;
+  icon: LucideIcon;
+  link: LinkOptions;
+  isActive: (pathname: string) => boolean;
+}
+
+const accountNavigation: NavigationItem[] = [
+  {
+    label: m.nav_profile,
+    icon: UserIcon,
+    link: linkOptions({ to: "/profile" }),
+    isActive: (pathname) => pathname === "/profile",
+  },
+  {
+    label: m.nav_security,
+    icon: ShieldIcon,
+    link: linkOptions({ to: "/security" }),
+    isActive: (pathname) => pathname === "/security",
+  },
+  {
+    label: m.nav_applications,
+    icon: LayoutGridIcon,
+    link: linkOptions({ to: "/applications" }),
+    isActive: (pathname) => pathname === "/applications",
+  },
+];
+
+const adminNavigation: NavigationItem[] = [
+  {
+    label: m.nav_dashboard,
+    icon: LayoutDashboardIcon,
+    link: linkOptions({ to: "/admin" }),
+    isActive: (pathname) => pathname === "/admin" || pathname === "/admin/",
+  },
+  {
+    label: m.nav_accounts,
+    icon: UsersIcon,
+    link: linkOptions({
+      to: "/admin/accounts",
+      search: { q: "", sort: "createdAt", direction: "desc", page: 1 },
+    }),
+    isActive: (pathname) => pathname.startsWith("/admin/accounts"),
+  },
+  {
+    label: m.nav_clients,
+    icon: AppWindowIcon,
+    link: linkOptions({ to: "/admin/clients" }),
+    isActive: (pathname) => pathname.startsWith("/admin/clients"),
+  },
+  {
+    label: m.nav_activity,
+    icon: ActivityIcon,
+    link: linkOptions({ to: "/admin/security-activity", search: { q: "", page: 1 } }),
+    isActive: (pathname) =>
+      pathname.startsWith("/admin/security-activity") ||
+      pathname.startsWith("/admin/management-activity"),
+  },
+];
+
+function NavigationMenu({ items }: { items: NavigationItem[] }) {
+  const pathname = useLocation({ select: (location) => location.pathname });
+
+  return (
+    <SidebarMenu>
+      {items.map(({ label, icon: Icon, link, isActive }) => (
+        <SidebarMenuItem key={link.to}>
+          <SidebarMenuButton
+            isActive={isActive(pathname)}
+            tooltip={label()}
+            render={
+              <Link {...link}>
+                <Icon />
+                <span>{label()}</span>
+              </Link>
+            }
+          />
+        </SidebarMenuItem>
+      ))}
+    </SidebarMenu>
+  );
+}
 
 export function AppSidebar({
   user,
@@ -39,19 +122,7 @@ export function AppSidebar({
     image?: string | null;
     role?: string | null;
   };
-} & React.ComponentProps<typeof Sidebar>) {
-  const location = useLocation();
-  const isProfileActive = location.pathname === "/profile";
-  const isSignInMethodsActive = location.pathname === "/sign-in-methods";
-  const isSecurityActive = location.pathname === "/security";
-  const isApplicationsActive = location.pathname === "/applications";
-  const isDashboardActive = location.pathname === "/admin" || location.pathname === "/admin/";
-  const isAccountsActive = location.pathname.startsWith("/admin/accounts");
-  const isClientsActive = location.pathname.startsWith("/admin/clients");
-  const isSecurityActivityActive = location.pathname === "/admin/security-activity";
-  const isManagementActivityActive = location.pathname === "/admin/management-activity";
-  const isAdministrator = hasAdministratorRole(user.role);
-
+} & ComponentProps<typeof Sidebar>) {
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader>
@@ -61,9 +132,9 @@ export function AppSidebar({
               size="lg"
               render={
                 <Link to="/profile">
-                  <div className="flex aspect-square size-8 items-center justify-center">
-                    <IdCard className="size-4" />
-                  </div>
+                  <span className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                    <IdCardIcon className="size-4" />
+                  </span>
                   <span className="truncate font-semibold">Easy Auth</span>
                 </Link>
               }
@@ -73,128 +144,16 @@ export function AppSidebar({
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
+          <SidebarGroupLabel>{m.nav_account()}</SidebarGroupLabel>
           <SidebarGroupContent>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  isActive={isProfileActive}
-                  tooltip="Profile"
-                  render={
-                    <Link to="/profile">
-                      <User className="size-4" />
-                      <span>Profile</span>
-                    </Link>
-                  }
-                />
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  isActive={isSignInMethodsActive}
-                  tooltip="Sign-in methods"
-                  render={
-                    <Link to="/sign-in-methods">
-                      <KeyRound className="size-4" />
-                      <span>Sign-in methods</span>
-                    </Link>
-                  }
-                />
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  isActive={isSecurityActive}
-                  tooltip="Security"
-                  render={
-                    <Link to="/security">
-                      <Shield className="size-4" />
-                      <span>Security</span>
-                    </Link>
-                  }
-                />
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  isActive={isApplicationsActive}
-                  tooltip="Applications"
-                  render={
-                    <Link to="/applications">
-                      <LayoutGrid className="size-4" />
-                      <span>Applications</span>
-                    </Link>
-                  }
-                />
-              </SidebarMenuItem>
-            </SidebarMenu>
+            <NavigationMenu items={accountNavigation} />
           </SidebarGroupContent>
         </SidebarGroup>
-        {isAdministrator && (
+        {hasAdministratorRole(user.role) && (
           <SidebarGroup>
-            <SidebarGroupLabel>Admin</SidebarGroupLabel>
+            <SidebarGroupLabel>{m.nav_admin()}</SidebarGroupLabel>
             <SidebarGroupContent>
-              <SidebarMenu>
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    isActive={isDashboardActive}
-                    tooltip="Dashboard"
-                    render={
-                      <Link to="/admin">
-                        <LayoutDashboard className="size-4" />
-                        <span>Dashboard</span>
-                      </Link>
-                    }
-                  />
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    isActive={isAccountsActive}
-                    tooltip="Accounts"
-                    render={
-                      <Link
-                        to="/admin/accounts"
-                        search={{ q: "", sort: "createdAt", direction: "desc", page: 1 }}
-                      >
-                        <Users className="size-4" />
-                        <span>Accounts</span>
-                      </Link>
-                    }
-                  />
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    isActive={isClientsActive}
-                    tooltip="Clients"
-                    render={
-                      <Link to="/admin/clients">
-                        <AppWindow className="size-4" />
-                        <span>Clients</span>
-                      </Link>
-                    }
-                  />
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    isActive={isSecurityActivityActive}
-                    tooltip="Security activity"
-                    render={
-                      <Link to="/admin/security-activity" search={{ q: "", page: 1 }}>
-                        <ShieldAlert className="size-4" />
-                        <span>Security activity</span>
-                      </Link>
-                    }
-                  />
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    isActive={isManagementActivityActive}
-                    tooltip="Management activity"
-                    render={
-                      <Link to="/admin/management-activity" search={{ page: 1 }}>
-                        <Activity className="size-4" />
-                        <span>Management activity</span>
-                      </Link>
-                    }
-                  />
-                </SidebarMenuItem>
-              </SidebarMenu>
+              <NavigationMenu items={adminNavigation} />
             </SidebarGroupContent>
           </SidebarGroup>
         )}

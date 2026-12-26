@@ -5,6 +5,7 @@ import { Check, Copy } from "lucide-react";
 import { Button, type buttonVariants } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
+import { m } from "@/paraglide/messages";
 
 export interface CopyButtonProps {
   value: string;
@@ -32,11 +33,11 @@ export function CopyButton({ value, label, children, variant, size, className }:
       setCopied(true);
       if (copyResetTimer.current) clearTimeout(copyResetTimer.current);
       copyResetTimer.current = setTimeout(() => setCopied(false), 2000);
-      toast.add({ title: `${label} copied`, type: "success" });
+      toast.add({ title: m.copy_done({ label }), type: "success" });
     } catch {
       toast.add({
-        title: `Unable to copy ${label}`,
-        description: "Copy the value manually and try again if needed.",
+        title: m.copy_failed({ label }),
+        description: m.copy_failed_hint(),
         type: "error",
       });
     }
@@ -56,7 +57,7 @@ export function CopyButton({ value, label, children, variant, size, className }:
         className,
       )}
       onClick={() => void copy()}
-      aria-label={copied ? "Copied" : children ? undefined : `Copy ${label}`}
+      aria-label={copied ? m.copy_state() : children ? undefined : m.copy_label({ label })}
     >
       {copied ? <Check className="animate-in fade-in-0 zoom-in-75 text-primary" /> : <Copy />}
       {children}

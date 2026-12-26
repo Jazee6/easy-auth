@@ -2,17 +2,23 @@ import { isPublicRoutableHost } from "@better-auth/core/utils/host";
 import * as v from "valibot";
 
 import { getErrorMatchText } from "./error-text";
+import { m } from "@/paraglide/messages";
 
 export { hasAdministratorRole } from "./admin-policy";
 
 export const supportedScopes = ["openid", "profile", "email", "offline_access"] as const;
 
-export const scopeDescriptions: Record<(typeof supportedScopes)[number], string> = {
-  openid: "Confirm your stable Easy Auth account identity.",
-  profile: "Read your account name and profile picture.",
-  email: "Read your verified login email and verification state.",
-  offline_access: "Keep access after you leave or sign out of Easy Auth.",
-};
+const scopeLabels: Record<string, () => string> = {
+  openid: m.consent_scope_openid,
+  profile: m.consent_scope_profile,
+  email: m.consent_scope_email,
+  offline_access: m.consent_scope_offline,
+} satisfies Record<(typeof supportedScopes)[number], () => string>;
+
+/** Says in plain words what a scope allows; an unknown scope keeps its name. */
+export function getScopeLabel(scope: string): string {
+  return scopeLabels[scope]?.() ?? scope;
+}
 
 export const clientNameSchema = v.pipe(
   v.string("Application name is required"),

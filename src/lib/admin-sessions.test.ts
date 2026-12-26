@@ -14,12 +14,12 @@ const IPHONE_SAFARI =
 describe("Session device description", () => {
   test("describes known desktop and mobile User-Agents", () => {
     expect(describeSessionDevice(WINDOWS_CHROME)).toEqual({
-      browser: "Chrome 131.0.0.0",
+      browser: "Chrome 131",
       operatingSystem: "Windows 10",
       deviceType: "Desktop",
     });
     expect(describeSessionDevice(IPHONE_SAFARI)).toEqual({
-      browser: "Safari 18.1",
+      browser: "Safari 18",
       operatingSystem: "iOS 18.1",
       deviceType: "Mobile",
     });

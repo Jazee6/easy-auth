@@ -13,7 +13,8 @@ import {
   parseStoredStringArray,
   getSecretRotationAuditSummary,
   redactAuditSummary,
-  scopeDescriptions,
+  getScopeLabel,
+  supportedScopes,
   translateOAuthManagementError,
   validateOAuthPostLogoutRedirectUris,
   validateOAuthRedirectUris,
@@ -373,13 +374,9 @@ describe("OAuth management policy", () => {
     );
   });
 
-  test("all supported scopes have account-facing descriptions", () => {
-    expect(Object.keys(scopeDescriptions)).toEqual([
-      "openid",
-      "profile",
-      "email",
-      "offline_access",
-    ]);
+  test("explains every supported scope and keeps the name of an unknown one", () => {
+    for (const scope of supportedScopes) expect(getScopeLabel(scope) === scope).toBe(false);
+    expect(getScopeLabel("custom:read")).toBe("custom:read");
   });
 });
 

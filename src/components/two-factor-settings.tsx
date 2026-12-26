@@ -2,11 +2,12 @@ import * as React from "react";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useForm, useStore } from "@tanstack/react-form";
 import { Download, KeyRound, ShieldCheck } from "lucide-react";
-import { REGEXP_ONLY_DIGITS } from "input-otp";
 import encodeQR from "qr";
 
 import { TwoFactorBadge } from "@/components/account-badges";
+import { CodeInput } from "@/components/code-input";
 import { CopyButton } from "@/components/copy-button";
+import { PageSection } from "@/components/page";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,26 +30,18 @@ import {
   ResponsiveDialogTitle,
   ResponsiveDialogTrigger,
 } from "@/components/responsive-dialog";
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "@/components/ui/field";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import {
   Item,
   ItemActions,
   ItemContent,
   ItemDescription,
-  ItemGroup,
   ItemMedia,
   ItemTitle,
 } from "@/components/ui/item";
 import { toast } from "@/components/ui/toast";
+import { m } from "@/paraglide/messages";
 import {
   accountSecurityError,
   backupCodesText,
@@ -71,7 +64,7 @@ function TotpQrCode({ value }: { value: string }) {
   return (
     <svg
       role="img"
-      aria-label="Authenticator App setup QR code"
+      aria-label={m.two_factor_qr_label()}
       viewBox={`0 0 ${size} ${size}`}
       className="size-52 rounded-md bg-white p-2"
       shapeRendering="crispEdges"
@@ -106,7 +99,7 @@ function BackupCodes({
     <FieldGroup>
       <Alert>
         <ShieldCheck />
-        <AlertTitle>Save these one-time Backup Codes now. They cannot be shown again.</AlertTitle>
+        <AlertTitle>{m.backup_codes_notice()}</AlertTitle>
       </Alert>
       <div className="grid grid-cols-2 gap-2 rounded-md border bg-muted/30 p-4 font-mono text-sm sm:grid-cols-3">
         {codes.map((code) => (
@@ -114,12 +107,12 @@ function BackupCodes({
         ))}
       </div>
       <div className="flex flex-wrap gap-2">
-        <CopyButton value={backupCodesText(codes)} label="Backup Codes" variant="outline">
-          Copy all
+        <CopyButton value={backupCodesText(codes)} label={m.backup_codes()} variant="outline">
+          {m.backup_codes_copy()}
         </CopyButton>
         <Button type="button" variant="outline" onClick={() => downloadBackupCodes(codes)}>
           <Download />
-          Download
+          {m.backup_codes_download()}
         </Button>
       </div>
       <Field orientation="horizontal">
@@ -128,12 +121,7 @@ function BackupCodes({
           checked={acknowledged}
           onCheckedChange={onAcknowledgedChange}
         />
-        <FieldContent>
-          <FieldLabel htmlFor="backup-codes-saved">I saved my Backup Codes</FieldLabel>
-          <FieldDescription>
-            Each code works once. Generating another set invalidates this entire set.
-          </FieldDescription>
-        </FieldContent>
+        <FieldLabel htmlFor="backup-codes-saved">{m.backup_codes_saved()}</FieldLabel>
       </Field>
     </FieldGroup>
   );
@@ -142,9 +130,8 @@ function BackupCodes({
 function cleanupWarning(data: unknown) {
   if (!hasSecurityCleanupWarning(data)) return;
   toast.add({
-    title: "Security setting changed",
-    description:
-      "Some security cleanup could not be completed. Terminate other Sessions and contact operations before re-enabling Two-Factor Authentication.",
+    title: m.two_factor_cleanup_title(),
+    description: m.two_factor_cleanup_description(),
     type: "warning",
   });
 }
@@ -172,20 +159,18 @@ function EnrollmentDialog() {
           method: "totp",
         });
         if (result.error) {
-          setFormError(
-            accountSecurityError(result.error, "Unable to start Two-Factor setup. Try again."),
-          );
+          setFormError(accountSecurityError(result.error, m.two_factor_setup_failed()));
           return;
         }
         if (!result.data || result.data.method !== "totp") {
-          setFormError("Unable to start Authenticator App setup. Try again.");
+          setFormError(m.two_factor_setup_failed());
           return;
         }
         setTotpURI(result.data.totpURI);
         setBackupCodes(result.data.backupCodes);
         setStage("setup");
       } catch (error) {
-        setFormError(accountSecurityError(error, "Unable to start Two-Factor setup. Try again."));
+        setFormError(accountSecurityError(error, m.two_factor_setup_failed()));
       }
     },
   });
@@ -201,21 +186,19 @@ function EnrollmentDialog() {
           trustDevice: false,
         });
         if (result.error) {
-          setFormError(
-            accountSecurityError(result.error, "Unable to verify the Authenticator code."),
-          );
+          setFormError(accountSecurityError(result.error, m.two_factor_verify_failed()));
           return;
         }
         cleanupWarning(result.data);
         refreshAfterClose.current = true;
         setStage("codes");
         toast.add({
-          title: "Two-Factor Authentication enabled",
-          description: "Other Easy Auth Sessions have been terminated.",
+          title: m.two_factor_enabled_title(),
+          description: m.two_factor_enabled_description(),
           type: "success",
         });
       } catch (error) {
-        setFormError(accountSecurityError(error, "Unable to verify the Authenticator code."));
+        setFormError(accountSecurityError(error, m.two_factor_verify_failed()));
       }
     },
   });
@@ -264,22 +247,24 @@ function EnrollmentDialog() {
           if (shouldRefresh) void router.invalidate();
         }}
       >
-        <ResponsiveDialogTrigger render={<Button />}>Set up</ResponsiveDialogTrigger>
+        <ResponsiveDialogTrigger render={<Button size="sm" />}>
+          {m.two_factor_setup()}
+        </ResponsiveDialogTrigger>
         <ResponsiveDialogContent className="sm:max-w-lg" showCloseButton={!isBusy}>
           <ResponsiveDialogHeader>
             <ResponsiveDialogTitle>
               {stage === "password"
-                ? "Confirm your password"
+                ? m.two_factor_password_title()
                 : stage === "setup"
-                  ? "Connect your Authenticator App"
-                  : "Save your Backup Codes"}
+                  ? m.two_factor_connect_title()
+                  : m.backup_codes_save_title()}
             </ResponsiveDialogTitle>
             <ResponsiveDialogDescription>
               {stage === "password"
-                ? "Two-Factor Authentication protects local password sign-in. Confirm your current password to begin."
+                ? m.two_factor_password_description()
                 : stage === "setup"
-                  ? "Scan the QR code, then enter the current six-digit code from your app."
-                  : "This is the only time Easy Auth will display this set."}
+                  ? m.two_factor_connect_description()
+                  : m.backup_codes_save_description()}
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
 
@@ -299,7 +284,9 @@ function EnrollmentDialog() {
                     <passwordForm.Field name="password">
                       {(field) => (
                         <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
-                          <FieldLabel htmlFor="two-factor-password">Current password</FieldLabel>
+                          <FieldLabel htmlFor="two-factor-password">
+                            {m.two_factor_current_password()}
+                          </FieldLabel>
                           <Input
                             id="two-factor-password"
                             name={field.name}
@@ -326,10 +313,10 @@ function EnrollmentDialog() {
                         disabled={isSubmitting}
                         onClick={() => setOpen(false)}
                       >
-                        Cancel
+                        {m.action_cancel()}
                       </Button>
                       <Button type="submit" loading={isSubmitting} disabled={isSubmitting}>
-                        Continue
+                        {m.action_continue()}
                       </Button>
                     </ResponsiveDialogFooter>
                   </FieldGroup>
@@ -354,7 +341,7 @@ function EnrollmentDialog() {
                       <TotpQrCode value={totpURI} />
                     </div>
                     <Field>
-                      <FieldLabel htmlFor="manual-setup-key">Manual setup key</FieldLabel>
+                      <FieldLabel htmlFor="manual-setup-key">{m.two_factor_key()}</FieldLabel>
                       <div className="flex gap-2">
                         <Input
                           id="manual-setup-key"
@@ -364,7 +351,7 @@ function EnrollmentDialog() {
                         />
                         <CopyButton
                           value={getTotpSecret(totpURI)}
-                          label="Manual setup key"
+                          label={m.two_factor_key()}
                           variant="outline"
                           size="icon"
                         />
@@ -374,14 +361,13 @@ function EnrollmentDialog() {
                     <verificationForm.Field name="code">
                       {(field) => (
                         <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
-                          <FieldLabel htmlFor="enrollment-totp">Authenticator code</FieldLabel>
+                          <FieldLabel htmlFor="enrollment-totp">
+                            {m.two_factor_totp_label()}
+                          </FieldLabel>
                           <div className="flex justify-center py-1">
-                            <InputOTP
+                            <CodeInput
                               id="enrollment-totp"
                               name={field.name}
-                              maxLength={6}
-                              pattern={REGEXP_ONLY_DIGITS}
-                              autoComplete="one-time-code"
                               disabled={isSubmitting}
                               value={field.state.value}
                               onBlur={field.handleBlur}
@@ -389,13 +375,8 @@ function EnrollmentDialog() {
                                 setFormError(null);
                                 field.handleChange(value);
                               }}
-                            >
-                              <InputOTPGroup>
-                                {Array.from({ length: 6 }, (_, index) => (
-                                  <InputOTPSlot key={index} index={index} />
-                                ))}
-                              </InputOTPGroup>
-                            </InputOTP>
+                              aria-invalid={field.state.meta.errors.length > 0}
+                            />
                           </div>
                           <FieldError errors={field.state.meta.errors} />
                         </Field>
@@ -408,10 +389,10 @@ function EnrollmentDialog() {
                         disabled={isSubmitting}
                         onClick={() => setOpen(false)}
                       >
-                        Cancel setup
+                        {m.action_cancel()}
                       </Button>
                       <Button type="submit" loading={isSubmitting} disabled={isSubmitting}>
-                        Verify and enable
+                        {m.two_factor_enable()}
                       </Button>
                     </ResponsiveDialogFooter>
                   </FieldGroup>
@@ -435,7 +416,7 @@ function EnrollmentDialog() {
                     setOpen(false);
                   }}
                 >
-                  Done
+                  {m.action_done()}
                 </Button>
               </ResponsiveDialogFooter>
             </>
@@ -446,14 +427,11 @@ function EnrollmentDialog() {
       <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Leave without saving your Backup Codes?</AlertDialogTitle>
-            <AlertDialogDescription>
-              These codes cannot be displayed again. Without them, losing your Authenticator App
-              requires operations recovery.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{m.backup_codes_leave_title()}</AlertDialogTitle>
+            <AlertDialogDescription>{m.backup_codes_leave_description()}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Return to codes</AlertDialogCancel>
+            <AlertDialogCancel>{m.backup_codes_leave_back()}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
@@ -462,7 +440,7 @@ function EnrollmentDialog() {
                 setOpen(false);
               }}
             >
-              Discard codes
+              {m.backup_codes_leave_submit()}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -487,17 +465,16 @@ function RegenerateBackupCodesDialog() {
       try {
         const result = await authClient.twoFactor.generateBackupCodes({ password: value.password });
         if (result.error) {
-          setFormError(accountSecurityError(result.error, "Unable to generate new Backup Codes."));
+          setFormError(accountSecurityError(result.error, m.backup_codes_generate_failed()));
           return;
         }
         setCodes(result.data?.backupCodes ?? []);
         toast.add({
-          title: "New Backup Codes generated",
-          description: "Every previous Backup Code is now invalid.",
+          title: m.backup_codes_generated(),
           type: "success",
         });
       } catch (error) {
-        setFormError(accountSecurityError(error, "Unable to generate new Backup Codes."));
+        setFormError(accountSecurityError(error, m.backup_codes_generate_failed()));
       }
     },
   });
@@ -535,18 +512,16 @@ function RegenerateBackupCodesDialog() {
           if (!nextOpen) reset();
         }}
       >
-        <ResponsiveDialogTrigger render={<Button variant="outline" />}>
-          Generate new Backup Codes
+        <ResponsiveDialogTrigger render={<Button variant="outline" size="sm" />}>
+          {m.backup_codes_generate()}
         </ResponsiveDialogTrigger>
         <ResponsiveDialogContent className="sm:max-w-lg" showCloseButton={!isBusy}>
           <ResponsiveDialogHeader>
             <ResponsiveDialogTitle>
-              {codes ? "Save your new Backup Codes" : "Generate new Backup Codes"}
+              {codes ? m.backup_codes_save_title() : m.backup_codes_generate_title()}
             </ResponsiveDialogTitle>
             <ResponsiveDialogDescription>
-              {codes
-                ? "This is the only time Easy Auth will display this set."
-                : "Generating a new set immediately invalidates every existing Backup Code."}
+              {codes ? m.backup_codes_save_description() : m.backup_codes_generate_description()}
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
           {codes ? (
@@ -564,7 +539,7 @@ function RegenerateBackupCodesDialog() {
                     setOpen(false);
                   }}
                 >
-                  Done
+                  {m.action_done()}
                 </Button>
               </ResponsiveDialogFooter>
             </>
@@ -585,7 +560,7 @@ function RegenerateBackupCodesDialog() {
                       {(field) => (
                         <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
                           <FieldLabel htmlFor="regenerate-backup-password">
-                            Current password
+                            {m.two_factor_current_password()}
                           </FieldLabel>
                           <Input
                             id="regenerate-backup-password"
@@ -613,10 +588,10 @@ function RegenerateBackupCodesDialog() {
                         disabled={isSubmitting}
                         onClick={() => setOpen(false)}
                       >
-                        Cancel
+                        {m.action_cancel()}
                       </Button>
                       <Button type="submit" loading={isSubmitting} disabled={isSubmitting}>
-                        Generate new codes
+                        {m.backup_codes_generate_submit()}
                       </Button>
                     </ResponsiveDialogFooter>
                   </FieldGroup>
@@ -630,13 +605,11 @@ function RegenerateBackupCodesDialog() {
       <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Leave without saving your new Backup Codes?</AlertDialogTitle>
-            <AlertDialogDescription>
-              The previous set is already invalid and this new set cannot be displayed again.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{m.backup_codes_leave_title()}</AlertDialogTitle>
+            <AlertDialogDescription>{m.backup_codes_leave_description()}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Return to codes</AlertDialogCancel>
+            <AlertDialogCancel>{m.backup_codes_leave_back()}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
@@ -645,7 +618,7 @@ function RegenerateBackupCodesDialog() {
                 setOpen(false);
               }}
             >
-              Discard codes
+              {m.backup_codes_leave_submit()}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -668,21 +641,19 @@ function DisableTwoFactorDialog() {
       try {
         const result = await authClient.twoFactor.disable({ password: value.password });
         if (result.error) {
-          setFormError(
-            accountSecurityError(result.error, "Unable to disable Two-Factor Authentication."),
-          );
+          setFormError(accountSecurityError(result.error, m.two_factor_disable_failed()));
           return;
         }
         cleanupWarning(result.data);
         refreshAfterClose.current = true;
         setOpen(false);
         toast.add({
-          title: "Two-Factor Authentication disabled",
-          description: "Trusted Devices were removed and other Easy Auth Sessions were terminated.",
+          title: m.two_factor_disabled_title(),
+          description: m.two_factor_disabled_description(),
           type: "success",
         });
       } catch (error) {
-        setFormError(accountSecurityError(error, "Unable to disable Two-Factor Authentication."));
+        setFormError(accountSecurityError(error, m.two_factor_disable_failed()));
       }
     },
   });
@@ -707,15 +678,14 @@ function DisableTwoFactorDialog() {
         if (shouldRefresh) void router.invalidate();
       }}
     >
-      <ResponsiveDialogTrigger render={<Button variant="destructive" />}>
-        Disable
+      <ResponsiveDialogTrigger render={<Button variant="outline" size="sm" />}>
+        {m.two_factor_disable()}
       </ResponsiveDialogTrigger>
       <ResponsiveDialogContent showCloseButton={!isBusy}>
         <ResponsiveDialogHeader>
-          <ResponsiveDialogTitle>Disable Two-Factor Authentication?</ResponsiveDialogTitle>
+          <ResponsiveDialogTitle>{m.two_factor_disable_title()}</ResponsiveDialogTitle>
           <ResponsiveDialogDescription>
-            Local password sign-in will no longer require an Authenticator code. Trusted Devices
-            will be removed and every other Easy Auth Session will be terminated.
+            {m.two_factor_disable_description()}
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
         <form
@@ -734,7 +704,7 @@ function DisableTwoFactorDialog() {
                   {(field) => (
                     <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
                       <FieldLabel htmlFor="disable-two-factor-password">
-                        Current password
+                        {m.two_factor_current_password()}
                       </FieldLabel>
                       <Input
                         id="disable-two-factor-password"
@@ -762,7 +732,7 @@ function DisableTwoFactorDialog() {
                     disabled={isSubmitting}
                     onClick={() => setOpen(false)}
                   >
-                    Cancel
+                    {m.action_cancel()}
                   </Button>
                   <Button
                     type="submit"
@@ -770,7 +740,7 @@ function DisableTwoFactorDialog() {
                     loading={isSubmitting}
                     disabled={isSubmitting}
                   >
-                    Disable
+                    {m.two_factor_disable()}
                   </Button>
                 </ResponsiveDialogFooter>
               </FieldGroup>
@@ -790,20 +760,20 @@ export function TwoFactorSettings({
   email: string;
 }) {
   return (
-    <ItemGroup>
+    <PageSection title={m.two_factor_section()}>
       <Item variant="outline">
         <ItemMedia variant="icon">
           <ShieldCheck />
         </ItemMedia>
         <ItemContent>
           <ItemTitle>
-            <span>Two-Factor Authentication</span>
+            {m.two_factor_app()}
             <TwoFactorBadge enabled={status.enabled} />
           </ItemTitle>
           <ItemDescription>
             {!status.hasLocalPassword && !status.enabled
-              ? "Two-Factor Authentication protects local password sign-in only. Set a password before enabling it."
-              : "Require an Authenticator App after local password sign-in."}
+              ? m.two_factor_needs_password()
+              : m.two_factor_description()}
           </ItemDescription>
         </ItemContent>
         <ItemActions>
@@ -818,14 +788,14 @@ export function TwoFactorSettings({
             <Link
               to="/forgot-password"
               search={{ action: "set", email }}
-              className={buttonVariants({ variant: "outline" })}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
             >
               <KeyRound />
-              Set password
+              {m.reset_set_title()}
             </Link>
           )}
         </ItemActions>
       </Item>
-    </ItemGroup>
+    </PageSection>
   );
 }

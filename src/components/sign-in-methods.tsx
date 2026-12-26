@@ -16,18 +16,8 @@ import {
 } from "@/lib/auth-policy";
 import { useInstanceConfig } from "@/lib/instance-config";
 import { ExternalIdentityIcon } from "@/components/external-identity-icon";
-import { PageHeader } from "@/components/page-header";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import { PageSection } from "@/components/page";
+import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Item,
@@ -40,6 +30,8 @@ import {
 } from "@/components/ui/item";
 import { toast } from "@/components/ui/toast";
 import { PasskeySettings } from "@/components/passkey-settings";
+import type { SecuritySearch } from "@/lib/security-search";
+import { m } from "@/paraglide/messages";
 
 interface SignInMethodsProps {
   user: {
@@ -48,10 +40,7 @@ interface SignInMethodsProps {
   };
   accounts: SignInMethodAccount[];
   passkeys?: PasskeyItem[];
-  status?: string;
-  error?: string;
-  errorProvider?: ExternalIdentityProvider;
-  resumePasskeyRegistration?: boolean;
+  outcome: SecuritySearch;
 }
 
 function ExternalIdentityItem({
@@ -64,67 +53,32 @@ function ExternalIdentityItem({
   const router = useRouter();
   const providerName = getExternalIdentityProviderName(provider);
   const [isLinking, setIsLinking] = React.useState(false);
-  const [isUnlinking, setIsUnlinking] = React.useState(false);
-  const [isUnlinkDialogOpen, setIsUnlinkDialogOpen] = React.useState(false);
+
+  const showLinkError = (code: string) => {
+    toast.add({
+      title: m.method_link_failed({ provider: providerName }),
+      description: translateSignInMethodsError(provider, code),
+      type: "error",
+    });
+    setIsLinking(false);
+  };
 
   const linkExternalIdentity = async () => {
     setIsLinking(true);
-
     try {
       const result = await authClient.linkSocial(getExternalIdentityLinkOptions(provider));
-      if (result.error) {
-        toast.add({
-          title: `${providerName} was not linked`,
-          description: translateSignInMethodsError(provider, result.error.code ?? "linking_failed"),
-          type: "error",
-        });
-        setIsLinking(false);
-      }
+      if (result.error) showLinkError(result.error.code ?? "linking_failed");
     } catch {
-      toast.add({
-        title: `${providerName} was not linked`,
-        description: translateSignInMethodsError(provider, "linking_failed"),
-        type: "error",
-      });
-      setIsLinking(false);
+      showLinkError("linking_failed");
     }
   };
 
   const unlinkExternalIdentity = async () => {
-    if (!state.accountId || !state.canUnlink) return;
-
-    setIsUnlinking(true);
-
-    try {
-      const result = await authClient.unlinkAccount({ accountId: state.accountId });
-      if (result.error) {
-        toast.add({
-          title: `${providerName} was not unlinked`,
-          description: translateSignInMethodsError(
-            provider,
-            (result.error as { code?: string } | null)?.code ?? "unlink_failed",
-          ),
-          type: "error",
-        });
-        return;
-      }
-
-      setIsUnlinkDialogOpen(false);
-      toast.add({
-        title: `${providerName} unlinked`,
-        description: `${providerName} can no longer be used to sign in to Easy Auth.`,
-        type: "success",
-      });
-      await router.invalidate();
-    } catch {
-      toast.add({
-        title: `${providerName} was not unlinked`,
-        description: translateSignInMethodsError(provider, "unlink_failed"),
-        type: "error",
-      });
-    } finally {
-      setIsUnlinking(false);
-    }
+    if (!state.accountId) return;
+    const result = await authClient.unlinkAccount({ accountId: state.accountId });
+    if (result.error) throw result.error;
+    toast.add({ title: m.method_unlinked({ provider: providerName }), type: "success" });
+    void router.invalidate();
   };
 
   return (
@@ -135,65 +89,54 @@ function ExternalIdentityItem({
       <ItemContent>
         <ItemTitle>{providerName}</ItemTitle>
         <ItemDescription>
-          {state.isLinked ? "Linked" : "Not linked"}
+          {state.isLinked ? m.method_linked() : m.method_not_linked()}
           {!state.isEnabled && (
-            <span className="mt-1 block">
-              Sign-in with {providerName} is turned off on this instance.
-            </span>
+            <span className="mt-1 block">{m.method_provider_off({ provider: providerName })}</span>
           )}
           {state.unlinkReason && <span className="mt-1 block">{state.unlinkReason}</span>}
         </ItemDescription>
       </ItemContent>
       <ItemActions>
         {!state.isLinked ? (
-          <Button loading={isLinking} disabled={isLinking} onClick={linkExternalIdentity}>
-            Link {providerName}
+          <Button
+            variant="outline"
+            size="sm"
+            loading={isLinking}
+            disabled={isLinking}
+            onClick={linkExternalIdentity}
+          >
+            {m.method_link()}
           </Button>
         ) : (
-          <AlertDialog open={isUnlinkDialogOpen} onOpenChange={setIsUnlinkDialogOpen}>
-            <AlertDialogTrigger render={<Button variant="outline" disabled={!state.canUnlink} />}>
-              Unlink
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Unlink {providerName}?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  {providerName} will stop working as a sign-in method. This removes locally stored
-                  {` ${providerName} tokens`}, but it does not revoke access at {providerName}.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel disabled={isUnlinking}>Cancel</AlertDialogCancel>
-                <AlertDialogAction
-                  variant="destructive"
-                  loading={isUnlinking}
-                  disabled={isUnlinking}
-                  onClick={unlinkExternalIdentity}
-                >
-                  Unlink {providerName}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          <ConfirmActionDialog
+            trigger={
+              <Button variant="outline" size="sm" disabled={!state.canUnlink}>
+                {m.method_unlink()}
+              </Button>
+            }
+            title={m.method_unlink_title({ provider: providerName })}
+            description={m.method_unlink_description({ provider: providerName })}
+            confirmLabel={m.method_unlink()}
+            getErrorMessage={(cause) =>
+              translateSignInMethodsError(
+                provider,
+                (cause as { code?: string } | null)?.code ?? "unlink_failed",
+              )
+            }
+            onConfirm={unlinkExternalIdentity}
+          />
         )}
       </ItemActions>
     </Item>
   );
 }
 
-export function SignInMethods({
-  user,
-  accounts,
-  passkeys = [],
-  status,
-  error,
-  errorProvider,
-  resumePasskeyRegistration,
-}: SignInMethodsProps) {
+export function SignInMethods({ user, accounts, passkeys = [], outcome }: SignInMethodsProps) {
   const router = useRouter();
   const { externalIdentityProviders: enabledProviders } = useInstanceConfig();
   const methodState = deriveSignInMethodState(accounts, passkeys, enabledProviders);
   const hasShownOutcome = React.useRef(false);
+  const { status, error, provider: errorProvider, resume } = outcome;
 
   React.useEffect(() => {
     // The outcome is shown once; neither a repeated effect nor a reload may repeat it.
@@ -204,24 +147,24 @@ export function SignInMethods({
       (provider) => status === `${provider}-linked`,
     );
     if (linkedProvider) {
-      const providerName = getExternalIdentityProviderName(linkedProvider);
+      const provider = getExternalIdentityProviderName(linkedProvider);
       toast.add({
-        title: `${providerName} linked`,
-        description: `${providerName} is now available as a sign-in method.`,
+        title: m.method_linked_title({ provider }),
+        description: m.method_linked_description({ provider }),
         type: "success",
       });
     } else if (error) {
       toast.add({
         title: errorProvider
-          ? `${getExternalIdentityProviderName(errorProvider)} was not linked`
-          : "External identity was not linked",
+          ? m.method_link_failed({ provider: getExternalIdentityProviderName(errorProvider) })
+          : m.method_link_failed_unknown(),
         description: translateSignInMethodsError(errorProvider, error),
         type: "error",
       });
     }
 
     void router.navigate({
-      to: "/sign-in-methods",
+      to: "/security",
       search: (previous) => ({
         ...previous,
         status: undefined,
@@ -233,36 +176,39 @@ export function SignInMethods({
   }, [error, errorProvider, router, status]);
 
   return (
-    <div className="w-full max-w-2xl flex flex-col gap-6">
-      <PageHeader
-        title="Sign-in methods"
-        description="Manage the ways you can sign in to Easy Auth."
-      />
-
-      <ItemGroup>
+    <PageSection title={m.methods_title()}>
+      <ItemGroup className="gap-3">
         <Item variant="outline">
           <ItemMedia variant="icon">
             <KeyRound />
           </ItemMedia>
           <ItemContent>
-            <ItemTitle>Password</ItemTitle>
-            <ItemDescription>{methodState.password.isSet ? "Set" : "Not set"}</ItemDescription>
+            <ItemTitle>{m.method_password()}</ItemTitle>
+            <ItemDescription>
+              {methodState.password.isSet ? m.method_set() : m.method_not_set()}
+            </ItemDescription>
           </ItemContent>
           <ItemActions>
             <Link
               data-slot="button"
-              className={buttonVariants({ variant: "outline" })}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
               to="/forgot-password"
               search={{
                 email: user.email,
                 action: methodState.password.isSet ? "reset" : "set",
               }}
             >
-              {methodState.password.isSet ? "Reset password" : "Set password"}
+              {methodState.password.isSet ? m.reset_title() : m.reset_set_title()}
             </Link>
           </ItemActions>
         </Item>
 
+        <PasskeySettings
+          userId={user.id}
+          resumeRegistration={resume === "add-passkey"}
+          passkeys={passkeys}
+          canDeletePasskey={(id) => methodState.passkey?.canDelete(id) ?? true}
+        />
         {externalIdentityProviders
           .filter((provider) => methodState[provider].isEnabled || methodState[provider].isLinked)
           .map((provider) => (
@@ -272,13 +218,7 @@ export function SignInMethods({
               state={methodState[provider]}
             />
           ))}
-        <PasskeySettings
-          userId={user.id}
-          resumeRegistration={resumePasskeyRegistration}
-          passkeys={passkeys}
-          canDeletePasskey={(id) => methodState.passkey?.canDelete(id) ?? true}
-        />
       </ItemGroup>
-    </div>
+    </PageSection>
   );
 }

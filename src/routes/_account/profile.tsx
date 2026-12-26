@@ -4,12 +4,13 @@ import { PageSkeleton } from "@/components/page-skeleton";
 import { ProfileForm } from "@/components/profile-form";
 import { fetchAuthoritativeSession } from "@/lib/auth-server";
 import { privatePageHead } from "@/lib/page-metadata";
+import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/_account/profile")({
   staticData: {
-    title: "Profile",
+    title: m.nav_profile,
   },
-  head: () => privatePageHead("Profile"),
+  head: () => privatePageHead(m.nav_profile()),
   loader: async () => {
     const session = await fetchAuthoritativeSession();
     if (!session) throw redirect({ to: "/login" });

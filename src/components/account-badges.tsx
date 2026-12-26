@@ -1,6 +1,7 @@
 import { Ban, History, MailCheck, MailQuestion, ShieldCheck, ShieldOff, User } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { m } from "@/paraglide/messages";
 import type { AccountBanState, AccountRoleFilter } from "@/lib/admin-accounts";
 
 export function RoleBadge({ role }: { role: AccountRoleFilter }) {
@@ -58,12 +59,12 @@ export function TwoFactorBadge({ enabled }: { enabled: boolean }) {
   return enabled ? (
     <Badge variant="secondary">
       <ShieldCheck aria-hidden="true" />
-      Enabled
+      {m.two_factor_enabled()}
     </Badge>
   ) : (
     <Badge variant="outline">
       <ShieldOff aria-hidden="true" />
-      Disabled
+      {m.two_factor_disabled()}
     </Badge>
   );
 }

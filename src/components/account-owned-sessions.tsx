@@ -1,9 +1,11 @@
 import * as React from "react";
 import { useRouter } from "@tanstack/react-router";
+import { MonitorSmartphoneIcon } from "lucide-react";
 
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
 import { LocalDateTime } from "@/components/local-date-time";
-import { DataTable, type DataTableColumnDef } from "@/components/data-table";
+import { PageSection } from "@/components/page";
+import { RichMessage } from "@/components/rich-message";
 import {
   AlertDialogAction,
   AlertDialogCancel,
@@ -11,11 +13,24 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemGroup,
+  ItemMedia,
+  ItemTitle,
+} from "@/components/ui/item";
 import { toast } from "@/components/ui/toast";
 import { accountSecurityError, accountSecurityErrorCode } from "@/lib/account-security";
 import type { SelfServiceAccountSession } from "@/lib/admin-sessions";
 import { authClient, redirectAfterLogout } from "@/lib/auth-client";
 import { revokeAccountOwnedSession, revokeOtherAccountSessions } from "@/lib/auth-server";
+import { m } from "@/paraglide/messages";
+
+function getDeviceName(session: SelfServiceAccountSession): string {
+  return m.session_device({ browser: session.browser, system: session.operatingSystem });
+}
 
 function FreshSessionRequiredFooter({ onError }: { onError: (message: string) => void }) {
   const [pending, setPending] = React.useState(false);
@@ -25,12 +40,12 @@ function FreshSessionRequiredFooter({ onError }: { onError: (message: string) =>
     try {
       const result = await authClient.signOut();
       if (result.error) {
-        onError(accountSecurityError(result.error, "Unable to sign out. Try again."));
+        onError(accountSecurityError(result.error, m.sign_out_error()));
         return;
       }
       redirectAfterLogout();
     } catch (error) {
-      onError(accountSecurityError(error, "Unable to sign out. Try again."));
+      onError(accountSecurityError(error, m.sign_out_error()));
     } finally {
       setPending(false);
     }
@@ -38,9 +53,9 @@ function FreshSessionRequiredFooter({ onError }: { onError: (message: string) =>
 
   return (
     <AlertDialogFooter>
-      <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+      <AlertDialogCancel disabled={pending}>{m.action_cancel()}</AlertDialogCancel>
       <AlertDialogAction loading={pending} disabled={pending} onClick={() => void signInAgain()}>
-        Sign in again
+        {m.session_sign_in_again()}
       </AlertDialogAction>
     </AlertDialogFooter>
   );
@@ -58,125 +73,88 @@ function RevokeOwnedSession({ session }: { session: SelfServiceAccountSession })
     <ConfirmActionDialog
       trigger={
         <Button variant="outline" size="sm">
-          Terminate
+          {m.session_end()}
         </Button>
       }
-      title="Terminate this Session?"
-      description={`${session.browser} on ${session.operatingSystem} will be signed out immediately.`}
-      confirmLabel="Terminate Session"
-      getErrorMessage={(cause) =>
-        accountSecurityError(cause, "Unable to terminate this Session. Refresh and try again.")
-      }
+      title={m.session_end_title()}
+      description={m.session_end_description({ device: getDeviceName(session) })}
+      confirmLabel={m.session_end()}
+      getErrorMessage={(cause) => accountSecurityError(cause, m.session_end_failed())}
       renderErrorFooter={freshSessionFooter}
       onConfirm={async () => {
         await revokeAccountOwnedSession({ data: { sessionId: session.sessionId } });
-        toast.add({
-          title: "Session terminated",
-          description: `${session.browser} on ${session.operatingSystem} can no longer authenticate.`,
-          type: "success",
-        });
+        toast.add({ title: m.session_ended(), type: "success" });
         void router.invalidate();
       }}
     />
   );
 }
 
-function TerminateOtherSessions({ disabled }: { disabled: boolean }) {
+function TerminateOtherSessions() {
   const router = useRouter();
   return (
     <ConfirmActionDialog
       trigger={
-        <Button variant="outline" disabled={disabled}>
-          Terminate other Sessions
+        <Button variant="outline" size="sm">
+          {m.sessions_end_others()}
         </Button>
       }
-      title="Terminate every other Session?"
-      description="Every other browser and device will be signed out. This current Session remains active."
-      confirmLabel="Terminate other Sessions"
-      getErrorMessage={(cause) =>
-        accountSecurityError(cause, "Unable to terminate other Sessions. Refresh and try again.")
-      }
+      title={m.sessions_end_others_title()}
+      description={m.sessions_end_others_description()}
+      confirmLabel={m.sessions_end_others()}
+      getErrorMessage={(cause) => accountSecurityError(cause, m.sessions_end_others_failed())}
       renderErrorFooter={freshSessionFooter}
       onConfirm={async () => {
         await revokeOtherAccountSessions();
-        toast.add({
-          title: "Other Sessions terminated",
-          description: "This current Session remains active.",
-          type: "success",
-        });
+        toast.add({ title: m.sessions_ended_others(), type: "success" });
         void router.invalidate();
       }}
     />
   );
 }
 
-function columns(): DataTableColumnDef<SelfServiceAccountSession>[] {
-  return [
-    {
-      id: "device",
-      header: "Device",
-      cell: ({ row }) => (
-        <div className="min-w-48">
-          <div className="flex items-center gap-2">
-            <span className="font-medium">{row.original.browser}</span>
-            {row.original.isCurrent && <Badge variant="secondary">Current</Badge>}
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {row.original.operatingSystem} · {row.original.deviceType}
-          </p>
-        </div>
-      ),
-    },
-    {
-      accessorKey: "ipAddress",
-      header: "IP address",
-      cell: ({ row }) => <span className="font-mono text-xs">{row.original.ipAddress}</span>,
-    },
-    {
-      accessorKey: "updatedAt",
-      header: "Last active",
-      cell: ({ row }) => (
-        <span className="whitespace-nowrap">
-          <LocalDateTime value={row.original.updatedAt} />
-        </span>
-      ),
-    },
-    {
-      accessorKey: "expiresAt",
-      header: "Expires",
-      cell: ({ row }) => (
-        <span className="whitespace-nowrap">
-          <LocalDateTime value={row.original.expiresAt} />
-        </span>
-      ),
-    },
-    {
-      id: "actions",
-      header: "",
-      cell: ({ row }) => (
-        <div className="flex justify-end">
-          {row.original.isCurrent ? null : <RevokeOwnedSession session={row.original} />}
-        </div>
-      ),
-    },
-  ];
-}
-
 export function AccountOwnedSessions({ sessions }: { sessions: SelfServiceAccountSession[] }) {
-  const hasOtherSessions = sessions.some((session) => !session.isCurrent);
-
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex justify-end">
-        <TerminateOtherSessions disabled={!hasOtherSessions} />
-      </div>
-      <DataTable
-        data={sessions}
-        getRowId={(session) => session.sessionId}
-        columns={columns()}
-        emptyMessage="No active Sessions"
-        emptyDescription="No authenticated browser or device Sessions were found for this Account."
-      />
-    </div>
+    <PageSection
+      title={m.sessions_title()}
+      description={m.sessions_description()}
+      actions={sessions.some((session) => !session.isCurrent) && <TerminateOtherSessions />}
+    >
+      <ItemGroup className="gap-3">
+        {sessions.map((session) => (
+          <Item key={session.sessionId} variant="outline">
+            <ItemMedia variant="icon">
+              <MonitorSmartphoneIcon />
+            </ItemMedia>
+            <ItemContent>
+              <ItemTitle>
+                {getDeviceName(session)}
+                {session.isCurrent && <Badge variant="secondary">{m.session_current()}</Badge>}
+              </ItemTitle>
+              <div className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
+                <span className="break-all">{session.ipAddress}</span>
+                <span>
+                  <RichMessage
+                    parts={m.session_last_active.parts()}
+                    tags={{ date: () => <LocalDateTime value={session.updatedAt} /> }}
+                  />
+                </span>
+                <span>
+                  <RichMessage
+                    parts={m.session_expires.parts()}
+                    tags={{ date: () => <LocalDateTime value={session.expiresAt} format="date" /> }}
+                  />
+                </span>
+              </div>
+            </ItemContent>
+            {!session.isCurrent && (
+              <ItemActions>
+                <RevokeOwnedSession session={session} />
+              </ItemActions>
+            )}
+          </Item>
+        ))}
+      </ItemGroup>
+    </PageSection>
   );
 }

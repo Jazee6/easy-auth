@@ -693,7 +693,7 @@ describe("Standard Account Session security integration", () => {
       },
       {
         sessionId: "projection-active",
-        browser: "Chrome 131.0.0.0",
+        browser: "Chrome 131",
         operatingSystem: "Windows 10",
         deviceType: "Desktop",
         ipAddress: "203.0.113.8",

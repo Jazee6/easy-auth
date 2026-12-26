@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/pagination";
 import { getPaginationItems } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
+import { m } from "@/paraglide/messages";
 
 /** Page links for a URL-paginated list; renders nothing for a single page. */
 export function PageNavigation({
@@ -43,7 +44,7 @@ export function PageNavigation({
   return (
     <Pagination>
       <PaginationContent>
-        {step("Previous", page - 1)}
+        {step(m.action_previous(), page - 1)}
         {getPaginationItems(page, totalPages).map((item) => (
           <PaginationItem key={item}>
             {typeof item === "number" ? (
@@ -62,7 +63,7 @@ export function PageNavigation({
             )}
           </PaginationItem>
         ))}
-        {step("Next", page + 1)}
+        {step(m.action_next(), page + 1)}
       </PaginationContent>
     </Pagination>
   );

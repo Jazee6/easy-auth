@@ -5,10 +5,11 @@ import { SecurityActivity } from "@/components/security-activity";
 import { normalizeSecurityActivitySearch } from "@/lib/admin-security";
 import { listSecurityActivity } from "@/lib/admin-server";
 import { privatePageHead } from "@/lib/page-metadata";
+import { m } from "@/paraglide/messages";
 
 export const Route = createFileRoute("/_account/admin/security-activity/")({
-  staticData: { title: "Security activity" },
-  head: () => privatePageHead("Security activity"),
+  staticData: { title: m.activity_security },
+  head: () => privatePageHead(m.activity_security()),
   search: {
     middlewares: [stripSearchParams({ q: "", page: 1 })],
   },

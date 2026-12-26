@@ -1,38 +1,38 @@
 import { AccountOwnedSessions } from "@/components/account-owned-sessions";
+import { Page } from "@/components/page";
 import { PageHeader } from "@/components/page-header";
+import { SignInMethods } from "@/components/sign-in-methods";
 import { TwoFactorSettings } from "@/components/two-factor-settings";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { SelfServiceAccountSession } from "@/lib/admin-sessions";
+import type { PasskeyItem, SignInMethodAccount } from "@/lib/auth-policy";
+import type { SecuritySearch } from "@/lib/security-search";
 import type { TwoFactorAccountStatus } from "@/lib/two-factor-management";
+import { m } from "@/paraglide/messages";
 
 export function AccountSecurity({
+  user,
+  methods,
   twoFactorStatus,
   sessions,
-  email,
+  outcome,
 }: {
+  user: { id: string; email: string };
+  methods: { accounts: SignInMethodAccount[]; passkeys?: PasskeyItem[] };
   twoFactorStatus: TwoFactorAccountStatus;
   sessions: SelfServiceAccountSession[];
-  email: string;
+  outcome: SecuritySearch;
 }) {
   return (
-    <div className="w-full max-w-4xl flex flex-col gap-6">
-      <PageHeader
-        title="Security"
-        description="Manage Two-Factor Authentication and active Sessions for your Account."
+    <Page>
+      <PageHeader title={m.nav_security()} />
+      <SignInMethods
+        user={user}
+        accounts={methods.accounts}
+        passkeys={methods.passkeys}
+        outcome={outcome}
       />
-      <TwoFactorSettings status={twoFactorStatus} email={email} />
-      <Card>
-        <CardHeader>
-          <CardTitle>Active Sessions</CardTitle>
-          <CardDescription>
-            Review browsers and devices currently authenticated to your Account. Session credentials
-            remain private.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <AccountOwnedSessions sessions={sessions} />
-        </CardContent>
-      </Card>
-    </div>
+      <TwoFactorSettings status={twoFactorStatus} email={user.email} />
+      <AccountOwnedSessions sessions={sessions} />
+    </Page>
   );
 }

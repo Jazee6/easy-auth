@@ -11,6 +11,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { cn } from "@/lib/utils";
+import { m } from "@/paraglide/messages";
 
 const features = tableFeatures({});
 export type DataTableColumnDef<TData extends RowData> = ColumnDef<typeof features, TData, unknown>;
@@ -22,7 +23,7 @@ export function DataTable<TData extends RowData>({
   columns,
   getRowId,
   sorted,
-  emptyMessage = "No results.",
+  emptyMessage = m.table_empty(),
   emptyDescription,
   renderListItem,
 }: {

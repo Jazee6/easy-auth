@@ -4,11 +4,12 @@ import { ApplicationAccess, ApplicationAccessNotFound } from "@/components/appli
 import { PageSkeleton } from "@/components/page-skeleton";
 import { getApplicationAccess } from "@/lib/oauth-server";
 import { privatePageHead } from "@/lib/page-metadata";
+import { m } from "@/paraglide/messages";
 import { normalizePageNumber } from "@/lib/pagination";
 
 export const Route = createFileRoute("/_account/admin/clients/$clientId/access")({
-  staticData: { title: "Access" },
-  head: () => privatePageHead("Application access"),
+  staticData: { title: m.access_page_title },
+  head: () => privatePageHead(m.access_page_title()),
   search: { middlewares: [stripSearchParams({ page: 1 })] },
   validateSearch: (search: Record<string, unknown>) => ({ page: normalizePageNumber(search.page) }),
   loaderDeps: ({ search }) => search,

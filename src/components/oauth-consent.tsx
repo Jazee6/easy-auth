@@ -17,20 +17,16 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { getInitials } from "@/lib/auth-policy";
-import { supportedScopes } from "@/lib/oauth-policy";
+import { getScopeLabel } from "@/lib/oauth-policy";
 import { submitOAuthConsent } from "@/lib/auth-client";
 import { m } from "@/paraglide/messages";
 
-const permissions: Record<string, { icon: LucideIcon; label: () => string }> = {
-  openid: { icon: IdCardIcon, label: m.consent_scope_openid },
-  profile: { icon: UserIcon, label: m.consent_scope_profile },
-  email: { icon: AtSignIcon, label: m.consent_scope_email },
-  offline_access: { icon: ClockIcon, label: m.consent_scope_offline },
-} satisfies Record<(typeof supportedScopes)[number], unknown>;
-
-function getPermission(scope: string) {
-  return permissions[scope] ?? { icon: KeyRoundIcon, label: () => scope };
-}
+const scopeIcons: Record<string, LucideIcon> = {
+  openid: IdCardIcon,
+  profile: UserIcon,
+  email: AtSignIcon,
+  offline_access: ClockIcon,
+};
 
 /** Only a registered address is shown, so a crafted URL cannot display a misleading host. */
 function getRedirectHost(redirectUris: string[], requested?: string): string | null {
@@ -111,11 +107,11 @@ export function OAuthConsent({
 
         <ul className="flex flex-col gap-3" aria-label={m.consent_scopes_label()}>
           {scopes.map((scope) => {
-            const { icon: Icon, label } = getPermission(scope);
+            const Icon = scopeIcons[scope] ?? KeyRoundIcon;
             return (
               <li key={scope} className="flex items-center gap-3">
                 <Icon className="size-4 text-primary" aria-hidden="true" />
-                {label()}
+                {getScopeLabel(scope)}
               </li>
             );
           })}

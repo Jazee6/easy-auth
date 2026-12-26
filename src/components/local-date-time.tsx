@@ -1,12 +1,14 @@
 import { useHydrated } from "@/hooks/use-hydrated";
+import { htmlLang } from "@/lib/interface-language";
+import { getLocale } from "@/paraglide/runtime";
 
-const formatters = {
-  date: new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }),
-  medium: new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }),
-  long: new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeStyle: "short" }),
-};
+const formats = {
+  date: { dateStyle: "medium" },
+  medium: { dateStyle: "medium", timeStyle: "short" },
+  long: { dateStyle: "long", timeStyle: "short" },
+} satisfies Record<string, Intl.DateTimeFormatOptions>;
 
-export type LocalDateTimeStyle = keyof typeof formatters;
+export type LocalDateTimeStyle = keyof typeof formats;
 
 /**
  * Renders a timestamp in the viewer's time zone. The server cannot know that
@@ -22,6 +24,10 @@ export function LocalDateTime({
   const hydrated = useHydrated();
   const date = new Date(value);
   return (
-    <time dateTime={date.toISOString()}>{hydrated ? formatters[format].format(date) : null}</time>
+    <time dateTime={date.toISOString()}>
+      {hydrated
+        ? new Intl.DateTimeFormat(htmlLang[getLocale()], formats[format]).format(date)
+        : null}
+    </time>
   );
 }

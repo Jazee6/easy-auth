@@ -41,6 +41,7 @@ import {
   ResponsiveDialogTrigger,
 } from "@/components/responsive-dialog";
 import { LocalDateTime } from "@/components/local-date-time";
+import { RichMessage } from "@/components/rich-message";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -61,6 +62,7 @@ import {
   ItemTitle,
 } from "@/components/ui/item";
 import { toast } from "@/components/ui/toast";
+import { m } from "@/paraglide/messages";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 const addPasskeyFormSchema = v.object({
@@ -148,16 +150,15 @@ export function PasskeySettings({
           const errorCode = (result.error as { code?: string } | null)?.code;
           if (errorCode === "SESSION_NOT_FRESH") {
             toast.add({
-              title: "Recent sign-in required",
-              description: "Please sign in again to register a passkey.",
+              title: m.passkey_sign_in_again(),
               type: "error",
             });
             try {
               savePasskeyRegistrationDraft(window.sessionStorage, userId, value.name.trim());
             } catch {
               toast.add({
-                title: "Passkey name could not be saved",
-                description: "Browser storage is unavailable. Add the passkey after signing in.",
+                title: m.passkey_draft_failed(),
+                description: m.passkey_draft_failed_description(),
                 type: "error",
               });
             }
@@ -174,8 +175,7 @@ export function PasskeySettings({
 
         setIsAddDialogOpen(false);
         toast.add({
-          title: "Passkey added",
-          description: "Your passkey has been registered and can now be used to sign in.",
+          title: m.passkey_added(),
           type: "success",
         });
         await router.invalidate();
@@ -204,7 +204,7 @@ export function PasskeySettings({
     }
 
     void router.navigate({
-      to: "/sign-in-methods",
+      to: "/security",
       search: (previous) => ({ ...previous, resume: undefined }),
       replace: true,
     });
@@ -234,8 +234,7 @@ export function PasskeySettings({
 
         setIsRenameDialogOpen(false);
         toast.add({
-          title: "Passkey renamed",
-          description: "The passkey name has been updated.",
+          title: m.passkey_renamed(),
           type: "success",
         });
         await router.invalidate();
@@ -258,15 +257,14 @@ export function PasskeySettings({
         const errorCode = (result.error as { code?: string } | null)?.code;
         if (errorCode === "SESSION_NOT_FRESH") {
           toast.add({
-            title: "Recent sign-in required",
-            description: "Please sign in again to delete this passkey.",
+            title: m.passkey_sign_in_again(),
             type: "error",
           });
           window.location.assign("/login?returnTo=/sign-in-methods");
           return;
         }
         toast.add({
-          title: "Passkey was not deleted",
+          title: m.passkey_not_deleted(),
           description: translatePasskeyError(result.error),
           type: "error",
         });
@@ -275,14 +273,13 @@ export function PasskeySettings({
 
       setIsDeleteDialogOpen(false);
       toast.add({
-        title: "Passkey deleted",
-        description: "This passkey has been removed and can no longer be used.",
+        title: m.passkey_deleted(),
         type: "success",
       });
       await router.invalidate();
     } catch (err) {
       toast.add({
-        title: "Passkey was not deleted",
+        title: m.passkey_not_deleted(),
         description: translatePasskeyError(err),
         type: "error",
       });
@@ -309,31 +306,31 @@ export function PasskeySettings({
           <Fingerprint />
         </ItemMedia>
         <ItemContent>
-          <ItemTitle>Passkeys</ItemTitle>
+          <ItemTitle>{m.passkeys_title()}</ItemTitle>
           <ItemDescription>
             {passkeys.length === 0
-              ? "No passkeys registered"
-              : `${passkeys.length} passkey${passkeys.length === 1 ? "" : "s"} registered`}
+              ? m.passkeys_empty()
+              : m.passkeys_count({ count: passkeys.length })}
           </ItemDescription>
         </ItemContent>
         <ItemActions>
           <ResponsiveDialogTrigger render={<Button variant="outline" size="sm" />}>
-            Manage
+            {m.action_manage()}
           </ResponsiveDialogTrigger>
         </ItemActions>
       </Item>
 
       <ResponsiveDialogContent className="sm:max-w-lg">
         <ResponsiveDialogHeader>
-          <ResponsiveDialogTitle>Manage passkeys</ResponsiveDialogTitle>
+          <ResponsiveDialogTitle>{m.passkeys_manage_title()}</ResponsiveDialogTitle>
           <ResponsiveDialogDescription>
-            Sign in securely with biometric recognition, security keys, or your device lock.
+            {m.passkeys_manage_description()}
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
 
         {!isWebAuthnSupported && (
           <p className="text-sm text-destructive" role="status">
-            Passkeys are not supported in this browser.
+            {m.login_passkey_unsupported()}
           </p>
         )}
 
@@ -343,10 +340,8 @@ export function PasskeySettings({
               <EmptyMedia variant="icon">
                 <Fingerprint />
               </EmptyMedia>
-              <EmptyTitle>No passkeys registered</EmptyTitle>
-              <EmptyDescription>
-                Add a passkey to sign in faster without typing a password.
-              </EmptyDescription>
+              <EmptyTitle>{m.passkeys_empty()}</EmptyTitle>
+              <EmptyDescription>{m.passkeys_empty_description()}</EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (
@@ -359,23 +354,25 @@ export function PasskeySettings({
                     <Fingerprint />
                   </ItemMedia>
                   <ItemContent>
-                    <ItemTitle>{pk.name || "Passkey"}</ItemTitle>
-                    <ItemDescription>
-                      Created{" "}
-                      {pk.createdAt ? (
-                        <LocalDateTime value={pk.createdAt} format="date" />
-                      ) : (
-                        "recently"
-                      )}
-                    </ItemDescription>
+                    <ItemTitle>{pk.name || m.passkey()}</ItemTitle>
+                    {pk.createdAt && (
+                      <ItemDescription>
+                        <RichMessage
+                          parts={m.passkey_created.parts()}
+                          tags={{
+                            date: () => <LocalDateTime value={pk.createdAt!} format="date" />,
+                          }}
+                        />
+                      </ItemDescription>
+                    )}
                   </ItemContent>
                   <ItemActions>
                     <Button variant="ghost" size="sm" onClick={() => openRenameDialog(pk)}>
-                      Rename
+                      {m.passkey_rename()}
                     </Button>
                     {canDelete ? (
                       <Button variant="outline" size="sm" onClick={() => openDeleteDialog(pk)}>
-                        Delete
+                        {m.passkey_delete()}
                       </Button>
                     ) : (
                       <TooltipProvider>
@@ -383,10 +380,10 @@ export function PasskeySettings({
                           {/* A disabled button gets no pointer or focus events, so the wrapper does. */}
                           <TooltipTrigger render={<span tabIndex={0} />}>
                             <Button variant="outline" size="sm" disabled>
-                              Delete
+                              {m.passkey_delete()}
                             </Button>
                           </TooltipTrigger>
-                          <TooltipContent>Cannot delete your only sign-in method</TooltipContent>
+                          <TooltipContent>{m.last_method()}</TooltipContent>
                         </Tooltip>
                       </TooltipProvider>
                     )}
@@ -403,7 +400,7 @@ export function PasskeySettings({
             disabled={!isWebAuthnSupported}
             onClick={() => setIsAddDialogOpen(true)}
           >
-            Add passkey
+            {m.passkey_add()}
           </Button>
         </ResponsiveDialogFooter>
 
@@ -427,10 +424,9 @@ export function PasskeySettings({
           <ResponsiveDialogNestedOverlay />
           <ResponsiveDialogContent>
             <ResponsiveDialogHeader>
-              <ResponsiveDialogTitle>Add a passkey</ResponsiveDialogTitle>
+              <ResponsiveDialogTitle>{m.passkey_add()}</ResponsiveDialogTitle>
               <ResponsiveDialogDescription>
-                Give your passkey an optional name to help you recognize it later. You will then be
-                prompted to verify your device PIN or biometrics.
+                {m.passkey_add_description()}
               </ResponsiveDialogDescription>
             </ResponsiveDialogHeader>
             <form
@@ -445,11 +441,13 @@ export function PasskeySettings({
                 <addForm.Field name="name">
                   {(field) => (
                     <Field>
-                      <FieldLabel htmlFor="passkey-add-name">Name (optional)</FieldLabel>
+                      <FieldLabel htmlFor="passkey-add-name">
+                        {m.passkey_name_optional()}
+                      </FieldLabel>
                       <Input
                         id="passkey-add-name"
                         name={field.name}
-                        placeholder="e.g. Work Laptop, Personal Phone"
+                        placeholder={m.passkey_name_placeholder()}
                         value={field.state.value}
                         onBlur={field.handleBlur}
                         onChange={(e) => {
@@ -471,12 +469,12 @@ export function PasskeySettings({
                       <ResponsiveDialogClose
                         render={
                           <Button variant="outline" type="button" disabled={isSubmitting}>
-                            Cancel
+                            {m.action_cancel()}
                           </Button>
                         }
                       />
                       <Button type="submit" loading={isSubmitting} disabled={isSubmitting}>
-                        Continue
+                        {m.action_continue()}
                       </Button>
                     </>
                   )}
@@ -501,10 +499,7 @@ export function PasskeySettings({
           <ResponsiveDialogNestedOverlay />
           <ResponsiveDialogContent>
             <ResponsiveDialogHeader>
-              <ResponsiveDialogTitle>Rename passkey</ResponsiveDialogTitle>
-              <ResponsiveDialogDescription>
-                Update the display name for this passkey.
-              </ResponsiveDialogDescription>
+              <ResponsiveDialogTitle>{m.passkey_rename_title()}</ResponsiveDialogTitle>
             </ResponsiveDialogHeader>
             <form
               noValidate
@@ -518,7 +513,7 @@ export function PasskeySettings({
                 <renameForm.Field name="name">
                   {(field) => (
                     <Field>
-                      <FieldLabel htmlFor="passkey-rename-name">Name</FieldLabel>
+                      <FieldLabel htmlFor="passkey-rename-name">{m.passkey_name()}</FieldLabel>
                       <Input
                         id="passkey-rename-name"
                         name={field.name}
@@ -543,12 +538,12 @@ export function PasskeySettings({
                       <ResponsiveDialogClose
                         render={
                           <Button variant="outline" type="button" disabled={isSubmitting}>
-                            Cancel
+                            {m.action_cancel()}
                           </Button>
                         }
                       />
                       <Button type="submit" loading={isSubmitting} disabled={isSubmitting}>
-                        Save
+                        {m.action_save()}
                       </Button>
                     </>
                   )}
@@ -574,22 +569,20 @@ export function PasskeySettings({
           </AlertDialogPortal>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete passkey?</AlertDialogTitle>
-              <AlertDialogDescription>
-                This passkey can no longer be used to sign in to Easy Auth. Deleting a passkey does
-                not revoke any existing sessions, OAuth tokens, or application authorizations.
-                Manage active sessions separately in Account Security.
-              </AlertDialogDescription>
+              <AlertDialogTitle>{m.passkey_delete_title()}</AlertDialogTitle>
+              <AlertDialogDescription>{m.passkey_delete_description()}</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel disabled={isDeletingPasskey}>Cancel</AlertDialogCancel>
+              <AlertDialogCancel disabled={isDeletingPasskey}>
+                {m.action_cancel()}
+              </AlertDialogCancel>
               <AlertDialogAction
                 variant="destructive"
                 loading={isDeletingPasskey}
                 disabled={isDeletingPasskey}
                 onClick={handleDeletePasskey}
               >
-                Delete passkey
+                {m.passkey_delete_submit()}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

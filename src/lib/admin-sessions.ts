@@ -1,6 +1,7 @@
 import Bowser from "bowser";
 
 import { hasAdministratorRole } from "./admin-policy";
+import { m } from "@/paraglide/messages";
 
 export interface SessionDeviceDescription {
   browser: string;
@@ -46,42 +47,45 @@ function description(
   return version ? `${name} ${version}` : name;
 }
 
-function titleCase(value: string): string {
-  return value
-    .split(/[-_ ]+/)
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
+const deviceTypeLabels: Record<string, () => string> = {
+  desktop: m.device_desktop,
+  mobile: m.device_mobile,
+  tablet: m.device_tablet,
+  tv: m.device_tv,
+  bot: m.device_bot,
+};
+
+function unknownDevice(): SessionDeviceDescription {
+  return {
+    browser: m.device_unknown_browser(),
+    operatingSystem: m.device_unknown_system(),
+    deviceType: m.device_unknown(),
+  };
 }
 
 export function describeSessionDevice(
   userAgent: string | null | undefined,
 ): SessionDeviceDescription {
-  if (!userAgent?.trim()) {
-    return {
-      browser: "Unknown browser",
-      operatingSystem: "Unknown operating system",
-      deviceType: "Unknown device",
-    };
-  }
+  const unknown = unknownDevice();
+  if (!userAgent?.trim()) return unknown;
 
   try {
     const result = Bowser.parse(userAgent);
     return {
-      browser: description(result.browser.name, result.browser.version, "Unknown browser"),
+      browser: description(
+        result.browser.name,
+        result.browser.version?.split(".")[0],
+        unknown.browser,
+      ),
       operatingSystem: description(
         result.os.name,
         result.os.versionName ?? result.os.version,
-        "Unknown operating system",
+        unknown.operatingSystem,
       ),
-      deviceType: result.platform.type ? titleCase(result.platform.type) : "Unknown device",
+      deviceType: deviceTypeLabels[result.platform.type ?? ""]?.() ?? unknown.deviceType,
     };
   } catch {
-    return {
-      browser: "Unknown browser",
-      operatingSystem: "Unknown operating system",
-      deviceType: "Unknown device",
-    };
+    return unknown;
   }
 }
 
@@ -116,7 +120,7 @@ function projectSession(row: SessionProjectionRow): SafeAccountSession {
   return {
     sessionId: row.session_id,
     ...describeSessionDevice(row.user_agent),
-    ipAddress: row.ip_address ?? "Unknown",
+    ipAddress: row.ip_address ?? m.device_unknown_address(),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     expiresAt: row.expires_at,

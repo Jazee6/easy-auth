@@ -17,13 +17,12 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { toast } from "@/components/ui/toast";
-
-const LOGOUT_ERROR = "Unable to sign out. Try again.";
+import { m } from "@/paraglide/messages";
 
 function showLogoutError(error: unknown) {
   toast.add({
-    title: "Still signed in",
-    description: accountSecurityError(error, LOGOUT_ERROR),
+    title: m.sign_out_failed(),
+    description: accountSecurityError(error, m.sign_out_error()),
     type: "error",
   });
 }
@@ -82,9 +81,9 @@ export function NavUser({
             align="end"
             sideOffset={4}
           >
-            <DropdownMenuItem onClick={handleLogout} className="cursor-pointer">
-              <LogOut className="mr-2 size-4" />
-              <span>Log out</span>
+            <DropdownMenuItem onClick={handleLogout}>
+              <LogOut />
+              {m.action_sign_out()}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

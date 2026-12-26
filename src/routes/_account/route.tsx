@@ -7,20 +7,22 @@ import { GithubIcon } from "@/components/github-icon";
 import { buttonVariants } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { cn } from "@/lib/utils";
 import { getRouteRedirect } from "@/lib/auth-policy";
 import { fetchSession } from "@/lib/auth-server";
 import { privatePageHead } from "@/lib/page-metadata";
+import { m } from "@/paraglide/messages";
 
 declare module "@tanstack/react-router" {
   interface StaticDataRouteOption {
-    title?: string;
+    title?: () => string;
   }
 }
 
 export const Route = createFileRoute("/_account")({
-  head: () => privatePageHead("Account"),
+  head: () => privatePageHead(m.nav_account()),
   beforeLoad: async ({ location }) => {
     const session = await fetchSession();
     const redirectPath = getRouteRedirect({
@@ -48,7 +50,7 @@ function AccountLayout() {
   const title = useMatches({
     select: (matches) => {
       const activeMatch = matches.at(-1);
-      return activeMatch?.staticData.title ?? "Account";
+      return (activeMatch?.staticData.title ?? m.nav_account)();
     },
   });
   const mainRef = useRef<HTMLElement>(null);
@@ -96,7 +98,7 @@ function AccountLayout() {
                   href="https://github.com/Jazee6/easy-auth"
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label="View Easy Auth on GitHub"
+                  aria-label={m.nav_github()}
                   className={buttonVariants({
                     variant: "ghost",
                     size: "icon",
@@ -109,9 +111,10 @@ function AccountLayout() {
             </TooltipTrigger>
             <TooltipContent>v{version}</TooltipContent>
           </Tooltip>
+          <LanguageSwitcher />
           <ThemeSwitcher />
         </header>
-        <main ref={mainRef} className="flex flex-1 justify-center p-6 md:p-8">
+        <main ref={mainRef} className="flex flex-1 justify-center p-4 pb-12 md:p-8">
           <Outlet />
         </main>
       </SidebarInset>

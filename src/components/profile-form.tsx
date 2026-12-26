@@ -5,6 +5,7 @@ import { CircleAlertIcon } from "lucide-react";
 
 import { authClient } from "@/lib/auth-client";
 import { getInitials, profileSchema, translateProfileError } from "@/lib/auth-policy";
+import { Page } from "@/components/page";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { toast } from "@/components/ui/toast";
+import { m } from "@/paraglide/messages";
 
 export function ProfileForm({
   user,
@@ -49,8 +51,7 @@ export function ProfileForm({
         }
 
         toast.add({
-          title: "Profile updated",
-          description: "Your profile has been updated successfully.",
+          title: m.profile_saved(),
           type: "success",
         });
 
@@ -62,11 +63,12 @@ export function ProfileForm({
   });
 
   return (
-    <div className="w-full max-w-2xl flex flex-col gap-6">
-      <PageHeader title="Profile" description="Manage your account profile." />
+    <Page>
+      <PageHeader title={m.nav_profile()} description={m.profile_description()} />
 
       <form
         noValidate
+        className="max-w-xl"
         onSubmit={(e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -80,19 +82,17 @@ export function ProfileForm({
               <AlertTitle>{formError}</AlertTitle>
             </Alert>
           )}
-          <div className="flex flex-col items-start py-2">
-            <Avatar className="h-16 w-16">
-              <AvatarImage src={previewImage || undefined} alt={user.name} />
-              <AvatarFallback className="text-lg">
-                {getInitials(form.getFieldValue("name") || user.name)}
-              </AvatarFallback>
-            </Avatar>
-          </div>
+          <Avatar className="size-16">
+            <AvatarImage src={previewImage || undefined} alt={user.name} />
+            <AvatarFallback className="text-lg">
+              {getInitials(form.getFieldValue("name") || user.name)}
+            </AvatarFallback>
+          </Avatar>
 
           <form.Field name="name">
             {(field) => (
               <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
-                <FieldLabel htmlFor="name">Nick Name</FieldLabel>
+                <FieldLabel htmlFor="name">{m.field_name()}</FieldLabel>
                 <Input
                   id="name"
                   name={field.name}
@@ -112,7 +112,7 @@ export function ProfileForm({
           <form.Field name="image">
             {(field) => (
               <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
-                <FieldLabel htmlFor="image">Avatar URL (Optional)</FieldLabel>
+                <FieldLabel htmlFor="image">{m.profile_avatar()}</FieldLabel>
                 <Input
                   id="image"
                   name={field.name}
@@ -137,15 +137,13 @@ export function ProfileForm({
 
           <form.Subscribe selector={(state) => state.isSubmitting}>
             {(isSubmitting) => (
-              <div className="pt-2">
-                <Button type="submit" loading={isSubmitting}>
-                  Save Changes
-                </Button>
-              </div>
+              <Button type="submit" className="self-start" loading={isSubmitting}>
+                {m.profile_save()}
+              </Button>
             )}
           </form.Subscribe>
         </FieldGroup>
       </form>
-    </div>
+    </Page>
   );
 }

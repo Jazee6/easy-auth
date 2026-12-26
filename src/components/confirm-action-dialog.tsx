@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { m } from "@/paraglide/messages";
 
 /**
  * Confirms a destructive action. It stays open while the action runs and shows a
@@ -88,7 +89,7 @@ export function ConfirmActionDialog({
         {children}
         {errorFooter || (
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={pending}>{m.action_cancel()}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               loading={pending}
