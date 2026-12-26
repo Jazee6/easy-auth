@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Inbox } from "lucide-react";
 
 import { tableFeatures, useTable, type ColumnDef, type RowData } from "@tanstack/react-table";
@@ -14,7 +15,7 @@ import { cn } from "@/lib/utils";
 const features = tableFeatures({});
 export type DataTableColumnDef<TData extends RowData> = ColumnDef<typeof features, TData, unknown>;
 
-const stickyActionsClasses = "sticky right-0 z-10 bg-background";
+const stickyActionsClasses = "sticky right-0 z-10 bg-inherit";
 
 export function DataTable<TData extends RowData>({
   data,
@@ -23,6 +24,7 @@ export function DataTable<TData extends RowData>({
   sorted,
   emptyMessage = "No results.",
   emptyDescription,
+  renderListItem,
 }: {
   data: TData[];
   columns: DataTableColumnDef<TData>[];
@@ -32,15 +34,24 @@ export function DataTable<TData extends RowData>({
   sorted?: { columnId: string; direction: "asc" | "desc" };
   emptyMessage?: string;
   emptyDescription?: string;
+  /** Replaces the table with a list on small screens, where columns would be cut off. */
+  renderListItem?: (row: TData) => ReactNode;
 }) {
   const table = useTable({ data, columns, features, getRowId });
   return (
-    <div className="rounded-md border">
-      <div className="overflow-x-auto">
+    <div className="overflow-hidden rounded-lg border bg-card">
+      {renderListItem && data.length > 0 && (
+        <ul className="divide-y md:hidden">
+          {data.map((row) => (
+            <li key={getRowId(row)}>{renderListItem(row)}</li>
+          ))}
+        </ul>
+      )}
+      <div className={cn("overflow-x-auto", renderListItem && data.length > 0 && "max-md:hidden")}>
         <table className="w-full text-left text-sm">
-          <thead className="border-b text-muted-foreground">
+          <thead className="border-b text-xs text-muted-foreground">
             {table.getHeaderGroups().map((group) => (
-              <tr key={group.id}>
+              <tr key={group.id} className="bg-muted">
                 {group.headers.map((header) => (
                   <th
                     key={header.id}
@@ -65,7 +76,10 @@ export function DataTable<TData extends RowData>({
           <tbody>
             {table.getRowModel().rows.length ? (
               table.getRowModel().rows.map((row) => (
-                <tr key={row.id} className="border-b last:border-0">
+                <tr
+                  key={row.id}
+                  className="border-b bg-card transition-colors last:border-0 hover:bg-muted"
+                >
                   {row.getAllCells().map((cell) => (
                     <td
                       key={cell.id}

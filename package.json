@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "deploy": "bun run build && bun run db:migrate && wrangler deploy",
     "og:generate": "bun scripts/generate-og-image.ts",
+    "guilloche:generate": "bun scripts/generate-guilloche.ts",
     "typecheck": "bun check",
     "test": "bun test",
     "auth:generate": "bunx auth@1.7.32 generate --config scripts/auth-schema.config.ts --output src/db/auth-schema.generated.ts -y",
