@@ -14,6 +14,7 @@ export interface GenerateOgImageOptions {
 }
 
 const DEFAULT_ICON_PATH = resolve(import.meta.dirname, "../public/icon.svg");
+const GUILLOCHE_PATH = resolve(import.meta.dirname, "../public/guilloche.svg");
 const DEFAULT_OUTPUT_PATH = resolve(import.meta.dirname, "../public/og-image.png");
 const DEFAULT_WIDTH = 1200;
 const DEFAULT_HEIGHT = 630;
@@ -35,28 +36,26 @@ export async function buildOgSvg(iconPath: string = DEFAULT_ICON_PATH): Promise<
     `.trim();
   }
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${DEFAULT_WIDTH}" height="${DEFAULT_HEIGHT}" viewBox="0 0 ${DEFAULT_WIDTH} ${DEFAULT_HEIGHT}">
-  <defs>
-    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
-      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#222227" stroke-width="1"/>
-    </pattern>
-    <radialGradient id="glow" cx="18%" cy="50%" r="60%">
-      <stop offset="0%" stop-color="#27272a" stop-opacity="0.45"/>
-      <stop offset="60%" stop-color="#141417" stop-opacity="0.2"/>
-      <stop offset="100%" stop-color="#09090b" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <rect width="${DEFAULT_WIDTH}" height="${DEFAULT_HEIGHT}" fill="#09090b"/>
-  <rect width="${DEFAULT_WIDTH}" height="${DEFAULT_HEIGHT}" fill="url(#grid)"/>
-  <rect width="${DEFAULT_WIDTH}" height="${DEFAULT_HEIGHT}" fill="url(#glow)"/>
+  const guilloche = await readFile(GUILLOCHE_PATH, "utf8");
+  const guillocheLines = guilloche.match(/<path[^>]*\/>/)?.[0] ?? "";
 
-  <!-- Icon: IdCard scaled up from 24x24 to 108x108 at (140, 195) -->
-  <g transform="translate(140, 195) scale(4.5)" fill="none" stroke="#fafafa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  // The tile is 288×96; drawn at 3.125× it fills a band 300 high and repeats every 900.
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${DEFAULT_WIDTH}" height="${DEFAULT_HEIGHT}" viewBox="0 0 ${DEFAULT_WIDTH} ${DEFAULT_HEIGHT}">
+  <rect width="${DEFAULT_WIDTH}" height="${DEFAULT_HEIGHT}" fill="#ffffff"/>
+  <rect width="${DEFAULT_WIDTH}" height="300" fill="#f5f5f5"/>
+  <g id="guilloche" fill="none" stroke="#8a8a8a" stroke-width="0.4">
+    <g transform="scale(3.125)">${guillocheLines}</g>
+    <g transform="translate(900 0) scale(3.125)">${guillocheLines}</g>
+  </g>
+  <rect y="299" width="${DEFAULT_WIDTH}" height="2" fill="#e5e5e5"/>
+
+  <circle cx="176" cy="300" r="86" fill="#ffffff"/>
+  <circle cx="176" cy="300" r="72" fill="#ffffff" stroke="#e5e5e5" stroke-width="2"/>
+  <g transform="translate(140 264) scale(3)" fill="none" stroke="#171717" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     ${innerIconElements}
   </g>
 
-  <!-- Title: Easy Auth at (140, 395) -->
-  <text x="140" y="395" fill="#fafafa" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="84" font-weight="700" letter-spacing="-0.035em">Easy Auth</text>
+  <text x="100" y="510" fill="#171717" stroke="#171717" stroke-width="3" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="104" font-weight="700" letter-spacing="-0.035em">Easy Auth</text>
 </svg>`;
 }
 

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import {
   buildLandingJsonLd,
-  landingContent,
+  getLandingContent,
   landingPageHead,
   serializeJsonLd,
 } from "./landing-content";
@@ -33,7 +33,7 @@ describe("landing page metadata", () => {
       mainEntity: { name: string }[];
     };
     expect(faq.mainEntity.map((q) => q.name)).toEqual(
-      landingContent.en.faq.items.map((item) => item.question),
+      getLandingContent("en").questions.map((item) => item.question),
     );
   });
 

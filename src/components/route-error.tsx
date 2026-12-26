@@ -1,6 +1,7 @@
-import { Link, useRouter } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { TriangleAlertIcon } from "lucide-react";
 
+import { HomeLink } from "@/components/home-link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Empty,
@@ -40,9 +41,9 @@ export function RouteError({
           {action === "retry" ? (
             <Button onClick={() => void router.invalidate()}>{m.action_retry()}</Button>
           ) : (
-            <Link data-slot="button" className={buttonVariants()} to="/">
+            <HomeLink data-slot="button" className={buttonVariants()}>
               {m.action_home()}
-            </Link>
+            </HomeLink>
           )}
         </EmptyContent>
       </Empty>

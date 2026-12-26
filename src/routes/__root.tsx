@@ -1,10 +1,11 @@
-import { HeadContent, Link, Outlet, Scripts, createRootRoute } from "@tanstack/react-router";
+import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { TanStackDevtools } from "@tanstack/react-devtools";
 import { FileQuestionIcon } from "lucide-react";
 import { useEffect } from "react";
 
 import { Toaster } from "@/components/ui/toast";
+import { HomeLink } from "@/components/home-link";
 import { RouteError } from "@/components/route-error";
 import { RouteProgress } from "@/components/route-progress";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -116,9 +117,9 @@ function NotFound() {
           <EmptyDescription>{m.not_found_description()}</EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
-          <Link data-slot="button" className={buttonVariants()} to="/">
+          <HomeLink data-slot="button" className={buttonVariants()}>
             {m.action_home()}
-          </Link>
+          </HomeLink>
         </EmptyContent>
       </Empty>
     </main>

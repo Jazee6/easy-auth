@@ -1,1 +1,5 @@
-{}
+{
+  "legal_nav": "法律文件",
+  "operator_fallback": "你所使用的 Easy Auth 实例的管理员",
+  "operator_contact": "{name}（{#contact}{/contact}）"
+}

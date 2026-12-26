@@ -60,7 +60,11 @@ export const redirectUriItemSchema = v.pipe(
   v.string(() => m.client_uri_required()),
   v.trim(),
   v.nonEmpty(() => m.client_uri_required()),
-  v.check(isAbsoluteUri, () => m.client_uri_absolute()),
+  // An empty value already has its own message.
+  v.check(
+    (value) => value === "" || isAbsoluteUri(value),
+    () => m.client_uri_absolute(),
+  ),
 );
 
 export const redirectUriListSchema = v.pipe(

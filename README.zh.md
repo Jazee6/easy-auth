@@ -19,6 +19,7 @@ Easy Auth 是面向 Cloudflare 的自托管统一身份入口与 OAuth 2.1 / Ope
 - 公共与机密 OAuth 客户端、Web 与 Native Redirect URI 管理
 - 按应用设置访问名单，限定哪些账户可以登录
 - 统一退出：账户退出或失去访问权限时通知应用
+- 中英文界面与邮件，跟随应用请求或浏览器语言
 - 面向管理员的账户、客户端、管理活动和安全活动界面
 - Cloudflare Turnstile、D1 限流与面向 Cloudflare Free Tier 的部署方式
 
@@ -61,7 +62,7 @@ bun run deploy --secrets-file .production.vars
 1. 在 Worker 的 **Settings > Domains & Routes** 中，把 `BETTER_AUTH_URL` 的域名添加为自定义域名。使用 `workers.dev` 地址时跳过这一步。
 2. 打开 `<BETTER_AUTH_URL>/setup`，用 `SETUP_TOKEN` 创建首个管理员，然后从 Worker 变量中删除 `SETUP_TOKEN`。
 3. 按[安全与运维](#安全与运维)添加速率限制规则。
-4. 根据你的实际情况检查隐私政策与服务条款页面。
+4. 根据你的实际情况检查隐私政策与服务条款页面的中英文版本。
 
 ### 升级
 

@@ -1,1 +1,5 @@
-{}
+{
+  "legal_nav": "Legal",
+  "operator_fallback": "the administrator of the Easy Auth instance you use",
+  "operator_contact": "{name} ({#contact}{/contact})"
+}

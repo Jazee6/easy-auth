@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { IdCardIcon } from "lucide-react";
 
+import { DocumentBand } from "@/components/document-band";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { LegalLinks } from "@/components/legal-links";
 import { ThemeSwitcher } from "@/components/theme-switcher";
@@ -21,12 +22,7 @@ export function FlowPage({ title, description, emblem, note, children }: FlowPag
   return (
     <main className="flex min-h-svh w-full flex-col items-center justify-center gap-6 p-4 md:p-10">
       <Card variant="document" className="w-full max-w-sm">
-        <div aria-hidden="true" className="relative h-24 border-b bg-primary/5">
-          <div className="guilloche absolute inset-0 opacity-70" />
-          <span className="absolute -bottom-6 left-(--card-spacing) flex size-12 items-center justify-center rounded-full border bg-card text-lg font-semibold text-primary ring-4 ring-card [&_svg]:size-6">
-            {emblem ?? <IdCardIcon />}
-          </span>
-        </div>
+        <DocumentBand emblem={emblem ?? <IdCardIcon />} />
         <CardHeader className="pt-4">
           <h1 className="text-xl font-semibold tracking-tight text-balance break-words">{title}</h1>
           {description && <p className="text-sm text-muted-foreground">{description}</p>}

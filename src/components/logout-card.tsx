@@ -4,6 +4,7 @@ import { InfoIcon } from "lucide-react";
 
 import { FlowPage } from "@/components/flow-page";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { HomeLink } from "@/components/home-link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { LOGOUT_CONFIRM_ACTION, type LogoutSearch } from "@/lib/logout-presentation";
 import { m } from "@/paraglide/messages";
@@ -59,9 +60,9 @@ function SignedOut({ unregistered }: { unregistered: boolean }) {
 function LogoutError() {
   return (
     <FlowPage title={m.logout_error_title()} description={m.logout_error_description()}>
-      <Link to="/" className={buttonVariants({ variant: "outline", className: "w-full" })}>
+      <HomeLink className={buttonVariants({ variant: "outline", className: "w-full" })}>
         {m.logout_back()}
-      </Link>
+      </HomeLink>
     </FlowPage>
   );
 }

@@ -19,6 +19,7 @@ Live Demo: <https://account.vuiki.com>
 - Public and Confidential OAuth Clients with Web and Native Redirect URI management
 - Per-application access lists that limit who can sign in to an application
 - Unified sign-out: applications are told when an Account signs out or loses access
+- English and Chinese interface and emails, following the application or the browser
 - Administrator interfaces for Accounts, OAuth Clients, Management activity, and Security activity
 - Cloudflare Turnstile, D1-backed rate limiting, and a deployment model designed for Cloudflare Free Tier
 
@@ -61,7 +62,7 @@ bun run deploy --secrets-file .production.vars
 1. In the Worker's **Settings > Domains & Routes**, add the hostname from `BETTER_AUTH_URL` as a custom domain. Skip this if you use the `workers.dev` address.
 2. Open `<BETTER_AUTH_URL>/setup` and create the first Administrator with your `SETUP_TOKEN`. Then remove `SETUP_TOKEN` from the Worker's variables.
 3. Add the rate limiting rule described in [Security and operations](#security-and-operations).
-4. Review the Privacy Policy and Terms of Service pages for your deployment.
+4. Review the Privacy Policy and Terms of Service pages for your deployment, in English and Chinese.
 
 ### Upgrade
 

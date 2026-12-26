@@ -22,8 +22,7 @@ describe("generate-og-image", () => {
     expect(svg).toContain('width="1200"');
     expect(svg).toContain('height="630"');
     expect(svg).toContain("Easy Auth");
-    expect(svg).toContain('id="glow"');
-    expect(svg).toContain('id="grid"');
+    expect(svg).toContain('id="guilloche"');
     expect(svg).toContain("<path");
   });
 
